@@ -46,6 +46,10 @@ jobs:
       - name: Smoke env-guard
         run: pnpm --filter @ibd/api smoke:env
 
+      # B5 F1：Ed25519 PoP 公钥归一化（32B 裸公钥 / 44B DER SPKI 同指纹同验签）
+      - name: Pop proof smoke
+        run: pnpm --filter @ibd/api smoke:pop
+
       - name: Smoke entities (pg-mem)
         run: pnpm --filter @ibd/api smoke:entities
 
@@ -54,6 +58,9 @@ jobs:
 
       - name: Smoke parse source (T2)
         run: pnpm --filter @ibd/api smoke:parse-source
+
+      - name: Smoke parse source purge (B4 / P0-5)
+        run: pnpm --filter @ibd/api smoke:parse-source-purge
 
       - name: Smoke storage
         run: pnpm --filter @ibd/api smoke:storage
@@ -123,6 +130,39 @@ jobs:
       - name: Typecheck workspace
         run: pnpm typecheck
 
+  web-build:
+    name: Web build gates (web / doctor-web / miniapp)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # P2-11：三端此前零构建门禁；web 入口 chunk 另加 400 kB 体积门禁
+      - name: Build web
+        run: pnpm --filter @ibd/web build
+
+      - name: Check web entry chunk size (<= 400 kB)
+        run: pnpm --filter @ibd/web check:bundle
+
+      - name: Build doctor-web
+        run: pnpm --filter @ibd/doctor-web build
+
+      - name: Build miniapp
+        run: pnpm --filter @ibd/miniapp build:weapp
+
+      - name: Verify miniapp output
+        run: test -f apps/miniapp/dist/app.json
+
   parse-worker:
     name: Parse worker unit
     runs-on: ubuntu-latest
@@ -143,6 +183,10 @@ jobs:
         working-directory: services/parse-worker
         run: python -m app.tests.test_ai_engine
 
+      - name: PDF engine unit tests (P2-8)
+        working-directory: services/parse-worker
+        run: python -m app.tests.test_pdf_engine
+
       - name: Lab data consistency guard
         working-directory: services/parse-worker
         run: python -m app.tests.test_lab_data_consistency
@@ -152,11 +196,21 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # 增量门禁需要 diff 基线，浅克隆拿不到 base commit
+          fetch-depth: 0
 
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
           cache: true
+
+      # 只检查本次变更的 Dart 文件（存量未格式化，全量必然失败）。
+      # 在 analyze 之前跑：格式问题是机械错误，应当最先暴露。
+      - name: Dart format (changed files only)
+        run: node scripts/check-dart-format-changed.mjs
+        env:
+          DART_FORMAT_BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || 'HEAD~1' }}
 
       - name: Pub get
         working-directory: apps/mobile

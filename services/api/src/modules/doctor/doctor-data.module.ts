@@ -174,20 +174,25 @@ export class DoctorDataService {
           { patientId: g.patientId, status: "paused" },
         ],
         order: { startDate: "DESC" },
-        take: 10,
+        // P1-11：10 条不足以覆盖联合用药，放宽到 30 条（仅本端点，不影响列表接口）
+        take: 30,
       });
       const now = new Date();
       const in21 = new Date(now.getTime() + 21 * 24 * 3600 * 1000);
       const injRows = await this.injections.find({
         where: { patientId: g.patientId, actualDate: IsNull() },
         order: { plannedDate: "ASC" },
-        take: 5,
+        // P1-11：10 条覆盖一个诱导期疗程（原 5 条会在多药方案下截断）
+        take: 10,
       });
       const pendingInj = injRows.filter((i) => {
         if (i.actualDate) return false;
         const d = i.plannedDate ? new Date(i.plannedDate) : null;
         return !d || d.getTime() <= in21.getTime();
       });
+      // P1-11：把已查出的结构化用药/注射明细一并返回（原先只拼进 summaryText 文本，前端只能看 JSON 或纯文本）
+      payload["medications"] = medRows;
+      payload["injections"] = pendingInj;
       const summaryText = buildVisitSummaryText({
         meds: medRows.map((m) => ({
           drugName: m.drugName,
@@ -286,6 +291,15 @@ export class DoctorDataService {
       take: 100,
     });
   }
+
+  /** P1-12：医生本人写过的审计列表（医生端审计卡片数据源；只按 doctorId 过滤，不含他人）。 */
+  async listAuditsForDoctor(doctorId: string, take = 100) {
+    return this.audits.find({
+      where: { doctorId },
+      order: { createdAt: "DESC" },
+      take,
+    });
+  }
 }
 
 @ApiTags("doctor-data")
@@ -331,6 +345,12 @@ export class DoctorDataController {
   @Get("grants/:id/notes")
   listNotes(@Param("id") id: string, @Req() req: { user?: JwtUser }) {
     return this.data.listNotesForGrant(this.doctorId(req), id);
+  }
+
+  /** P1-12：医生端审计查询（此前只有患者侧 /doctor-patient/audits，医生端无任何读口）。 */
+  @Get("audits")
+  listAudits(@Req() req: { user?: JwtUser }) {
+    return this.data.listAuditsForDoctor(this.doctorId(req));
   }
 }
 

@@ -3,7 +3,6 @@ export default defineAppConfig({
     "pages/index/index",
     "pages/labs/index",
     "pages/checkin/index",
-    "pages/injection/index",
     "pages/summary/index",
   ],
   window: {
@@ -21,7 +20,6 @@ export default defineAppConfig({
       { pagePath: "pages/index/index", text: "首页" },
       { pagePath: "pages/labs/index", text: "检验" },
       { pagePath: "pages/checkin/index", text: "打卡" },
-      { pagePath: "pages/injection/index", text: "注射" },
       { pagePath: "pages/summary/index", text: "摘要" },
     ],
   },

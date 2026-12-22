@@ -1,4 +1,8 @@
-import { createClient } from "@ibd/api-client";
+import {
+  createClient,
+  IDENTITY_STORAGE_KEY,
+  newAppUserId,
+} from "@ibd/api-client";
 
 export const MINIAPP_API_BASE = process.env.IBD_API_BASE ?? "http://127.0.0.1:3000";
 
@@ -8,7 +12,8 @@ let _token: string | null = null;
 export function getAppUserId(): string {
   if (_appUserId) return _appUserId;
   try {
-    const cached = wx.getStorageSync("ibd_app_user_uuid") as string;
+    // 老用户（值形如 wx-<hex>-<rand>）继续沿用原值，避免升级后身份跳变。
+    const cached = wx.getStorageSync(IDENTITY_STORAGE_KEY) as string;
     if (cached) {
       _appUserId = cached;
       return cached;
@@ -16,9 +21,10 @@ export function getAppUserId(): string {
   } catch {
     /* ignore */
   }
-  const uuid = `wx-${Date.now().toString(16)}-${Math.random().toString(16).slice(2, 10)}`;
+  // P1-7：改为 UUID v4，与 App 的 ibd_app_user_uuid 值格式一致（同一个键不再同名不同义）。
+  const uuid = newAppUserId();
   try {
-    wx.setStorageSync("ibd_app_user_uuid", uuid);
+    wx.setStorageSync(IDENTITY_STORAGE_KEY, uuid);
   } catch {
     /* ignore */
   }

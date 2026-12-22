@@ -55,3 +55,128 @@ button.ghost {
   flex-wrap: wrap;
   align-items: center;
 }
+/* ---------- P1-10 / P1-11 / P1-12 ---------- */
+.tbl {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  margin: 8px 0 12px;
+}
+.tbl th,
+.tbl td {
+  border-bottom: 1px solid #e2e8f0;
+  padding: 6px 8px;
+  text-align: left;
+  vertical-align: top;
+}
+.tbl th {
+  color: #64748b;
+  font-weight: 600;
+}
+.chips {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 8px 0;
+}
+.chip {
+  background: #e0e7ff;
+  color: #3730a3;
+  border-radius: 999px;
+  padding: 2px 10px;
+  font-size: 12px;
+}
+.chip.warn {
+  background: #fef3c7;
+  color: #92400e;
+}
+.kpis {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 8px 0;
+}
+.kpi {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 8px 14px;
+  min-width: 84px;
+  text-align: center;
+}
+.kpi b {
+  display: block;
+  font-size: 18px;
+}
+.kpi span {
+  color: #64748b;
+  font-size: 12px;
+}
+.qr-card {
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #f8fafc;
+}
+.qr-img {
+  display: block;
+  background: #fff;
+  border-radius: 8px;
+  margin-bottom: 8px;
+}
+.qr-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 14px;
+  letter-spacing: 0.06em;
+  background: #fff;
+  border: 1px dashed #cbd5e1;
+  border-radius: 6px;
+  padding: 2px 8px;
+}
+.search {
+  width: auto;
+  flex: 1;
+  min-width: 200px;
+  margin: 0;
+}
+textarea.pending {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 96px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid #cbd5e1;
+  font: inherit;
+  margin: 4px 0 10px;
+}
+h3 {
+  font-size: 15px;
+  margin: 18px 0 6px;
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm;
+  }
+  body {
+    background: #fff;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .shell {
+    max-width: none;
+    padding: 0;
+  }
+  .card {
+    border: none;
+    border-radius: 0;
+    padding: 0 0 12px;
+    box-shadow: none;
+  }
+  .qr-card {
+    background: #fff;
+  }
+}
