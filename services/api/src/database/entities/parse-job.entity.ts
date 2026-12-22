@@ -63,6 +63,14 @@ export class ParseJobEntity {
   @Column({ type: "boolean", default: false })
   sourceDeleted: boolean;
 
+  /**
+   * B4 裁定 2：用户明确要求永久保留原件（confirm 传 deleteSource:false）。
+   * 置位后 markFailed 与 sweep 都不再自动删除 —— 「永久保留」是产品承诺，
+   * 不能靠「调用方记得传参」来兜。
+   */
+  @Column({ type: "boolean", default: false })
+  retainSource: boolean;
+
   @CreateDateColumn()
   createdAt: Date;
 

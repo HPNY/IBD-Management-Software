@@ -2,16 +2,21 @@
 
 from __future__ import annotations
 
-import io
+
+class PdfEngineUnavailable(RuntimeError):
+    """PyMuPDF 不可用；错误码稳定，供上层映射为明确的失败原因。"""
+
+    code = "pdf_engine_unavailable"
 
 
 def extract_text_or_images(raw: bytes) -> tuple[str, list[bytes]]:
-    """Return (text, page_images). Text PDFs get text; scanned pages get images."""
+    """Return (text, page_images). Raises PdfEngineUnavailable without PyMuPDF."""
     try:
         import fitz  # pymupdf
-    except ImportError:
-        # 骨架环境可能未装 pymupdf；返回空以便接口可测
-        return "", []
+    except ImportError as exc:
+        raise PdfEngineUnavailable(
+            "pymupdf is not installed; install requirements.lock (pymupdf==1.28.2)"
+        ) from exc
 
     doc = fitz.open(stream=raw, filetype="pdf")
     texts: list[str] = []
