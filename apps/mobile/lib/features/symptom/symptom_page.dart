@@ -5,10 +5,13 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/checkin/diary_severity.dart';
+import '../../core/checkin/symptom_wellness.dart';
 import '../../core/checkin/quick_template.dart';
 import '../../core/db/local_db.dart';
 import '../../core/db/repositories.dart';
 import '../../core/ui/cards.dart';
+import 'symptom_backfill_page.dart';
+import '../../core/ui/state_views.dart';
 import '../../core/ui/theme.dart';
 
 class SymptomPage extends StatefulWidget {
@@ -66,6 +69,9 @@ class _SymptomPageState extends State<SymptomPage> with WidgetsBindingObserver {
   String? _todayBathSummary;
   bool _loading = true;
 
+  /// P1-5：读取今日打卡失败时的错误文案（经 ibdErrorMessage 单点转换）。
+  String? _loadError;
+
   // G2：日记补全
   bool _oralUlcer = false;
   bool _jointPain = false;
@@ -79,6 +85,19 @@ class _SymptomPageState extends State<SymptomPage> with WidgetsBindingObserver {
   int _nightWakes = 0;
   int _stressLevel = 5;
   String? _stressSource;
+
+  // V13-19：体重 / 体温 / 急性加重 / 夜间症状。
+  // 未触碰一律写 NULL（"没量过" ≠ "量了正常"）。
+  final _weightCtrl = TextEditingController();
+  final _feverCtrl = TextEditingController();
+  double? _weightKg;
+  double? _feverC;
+  bool _flareFlag = false;
+  bool _nocturnal = false;
+  bool _weightTouched = false;
+  bool _feverTouched = false;
+  bool _flareTouched = false;
+  bool _nocturnalTouched = false;
 
   // G2：快捷模板 + 日历热力
   Map<String, dynamic>? _yesterday;
@@ -106,7 +125,7 @@ class _SymptomPageState extends State<SymptomPage> with WidgetsBindingObserver {
     _loadExisting();
   }
 
-  Future<void> _loadExisting() async {
+  Future<void> _loadExistingOrThrow() async {
     final n = DateTime.now();
     final date = _isoDate(n);
     final row = await _repo.getByDate(date);
@@ -146,8 +165,7 @@ class _SymptomPageState extends State<SymptomPage> with WidgetsBindingObserver {
         final bloating = ((row['bloating'] as num?) ?? 0).toDouble();
         _bloatingFlag = bloating > 0;
         _bloating = bloating;
-        _bloatResetNotice =
-            (((row['data_flags'] as num?) ?? 0).toInt() &
+        _bloatResetNotice = (((row['data_flags'] as num?) ?? 0).toInt() &
                 kDataFlagBloatingReset) !=
             0;
         _feelingTouched = row['overall_feeling'] != null;
@@ -177,6 +195,19 @@ class _SymptomPageState extends State<SymptomPage> with WidgetsBindingObserver {
         _stressLevel = ((row['stress_level'] as num?) ?? 5).toInt();
         final ss = '${row['stress_source'] ?? ''}';
         _stressSource = ss.isEmpty ? null : ss;
+        _weightKg = weightKgOfRow(row);
+        _feverC = feverCOfRow(row);
+        _weightTouched = _weightKg != null;
+        _feverTouched = _feverC != null;
+        _weightCtrl.text =
+            _weightKg == null ? '' : _weightKg!.toStringAsFixed(1);
+        _feverCtrl.text = _feverC == null ? '' : _feverC!.toStringAsFixed(1);
+        final flare = flareFlagOfRow(row);
+        _flareTouched = flare != null;
+        _flareFlag = flare ?? false;
+        final nocturnal = nocturnalSymptomOfRow(row);
+        _nocturnalTouched = nocturnal != null;
+        _nocturnal = nocturnal ?? false;
         _wellnessTouched = row['sleep_hours'] != null ||
             row['sleep_quality'] != null ||
             row['sleep_insomnia'] != null ||
@@ -196,12 +227,43 @@ class _SymptomPageState extends State<SymptomPage> with WidgetsBindingObserver {
           bloodyStool: '${s['bloody_stool'] ?? ''}',
         );
       }
-      _todayBathSummary = bathRows.isEmpty ? null : _formatBathSummary(bathRows);
+      _todayBathSummary =
+          bathRows.isEmpty ? null : _formatBathSummary(bathRows);
       _loading = false;
     });
+  }
+
+  /// P1-5：读取失败必须落到可见的错误态 + 重试。
+  ///
+  /// 原实现没有任何 try/catch，一旦库读失败就永久停在 CircularProgressIndicator
+  /// （P0-3 的永久转圈），用户既看不到错误也无法重试。
+  /// 注意：本页的 P0-3 表单语义（未触碰字段写 null）不在本批修复范围。
+  Future<void> _loadExisting() async {
+    try {
+      await _loadExistingOrThrow();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _loadError = ibdErrorMessage(e);
+      });
+      return;
+    }
     // 草稿异步套用，不阻塞首屏：存储不可用时（如测试环境无插件实现）
     // 只是没有草稿，绝不会把页面卡在 loading。
     unawaited(_restoreDraft());
+  }
+
+  /// P0-3：重试必须先把错误态与 loading 复位，
+  /// 否则即使重试成功，_loadError 仍非空，页面会继续停在错误态。
+  Future<void> _retryLoad() async {
+    if (mounted) {
+      setState(() {
+        _loading = true;
+        _loadError = null;
+      });
+    }
+    await _loadExisting();
   }
 
   Future<void> _restoreDraft() async {
@@ -263,6 +325,15 @@ class _SymptomPageState extends State<SymptomPage> with WidgetsBindingObserver {
         'stressLevel': _stressLevel,
         'stressSource': _stressSource,
         'wellnessTouched': _wellnessTouched,
+        // V13-19：体重/体温/急性加重/夜间症状（草稿跨日会丢弃，见 _readDraft）
+        'weightKg': _weightKg,
+        'feverC': _feverC,
+        'flareFlag': _flareFlag,
+        'nocturnal': _nocturnal,
+        'weightTouched': _weightTouched,
+        'feverTouched': _feverTouched,
+        'flareTouched': _flareTouched,
+        'nocturnalTouched': _nocturnalTouched,
       };
 
   /// 草稿是"锦上添花"，取不到存储就降级为不启用，绝不让打卡主流程失败
@@ -341,9 +412,7 @@ class _SymptomPageState extends State<SymptomPage> with WidgetsBindingObserver {
       _jointSites
         ..clear()
         ..addAll(
-          sites
-              .map((s) => '$s')
-              .where((s) => _jointSiteOptions.contains(s)),
+          sites.map((s) => '$s').where((s) => _jointSiteOptions.contains(s)),
         );
     }
     final items = d['customItems'];
@@ -360,6 +429,17 @@ class _SymptomPageState extends State<SymptomPage> with WidgetsBindingObserver {
     final src = '${d['stressSource'] ?? ''}';
     _stressSource = src.isEmpty ? null : src;
     _wellnessTouched = d['wellnessTouched'] == true;
+    // V13-19：草稿里的 4 项；touched 为 false 时保持"未记录"。
+    _weightTouched = d['weightTouched'] == true;
+    _feverTouched = d['feverTouched'] == true;
+    _flareTouched = d['flareTouched'] == true;
+    _nocturnalTouched = d['nocturnalTouched'] == true;
+    _weightKg = _weightTouched ? numOf(d['weightKg'], 0) : null;
+    _feverC = _feverTouched ? numOf(d['feverC'], 0) : null;
+    _flareFlag = d['flareFlag'] == true;
+    _nocturnal = d['nocturnal'] == true;
+    _weightCtrl.text = _weightKg == null ? '' : _weightKg!.toStringAsFixed(1);
+    _feverCtrl.text = _feverC == null ? '' : _feverC!.toStringAsFixed(1);
     _saved = false;
   }
 
@@ -429,7 +509,8 @@ class _SymptomPageState extends State<SymptomPage> with WidgetsBindingObserver {
         if (blood != null) blood,
         if (r['mucus'] == 1) '黏液',
       ];
-      parts.add('${r['date']} ${r['time'] ?? ''} · $src · ${flags.join(' · ')}');
+      parts
+          .add('${r['date']} ${r['time'] ?? ''} · $src · ${flags.join(' · ')}');
     }
     return parts.join('\n');
   }
@@ -445,6 +526,16 @@ class _SymptomPageState extends State<SymptomPage> with WidgetsBindingObserver {
       default:
         return null;
     }
+  }
+
+  /// V13-28：补录过去某天的体重/体温/急性加重/夜间症状，保存后回读当天。
+  Future<void> _openBackfill() async {
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => SymptomBackfillPage(repo: _repo),
+      ),
+    );
+    if (saved == true && mounted) await _loadExisting();
   }
 
   Future<void> _save() async {
@@ -474,9 +565,8 @@ class _SymptomPageState extends State<SymptomPage> with WidgetsBindingObserver {
       bowelCount: _bowelTouched ? _bowelCount : null,
       oralUlcer: _oralUlcer,
       jointPain: _jointPain,
-      jointPainSite: _jointPain && _jointSites.isNotEmpty
-          ? _jointSites.join(',')
-          : null,
+      jointPainSite:
+          _jointPain && _jointSites.isNotEmpty ? _jointSites.join(',') : null,
       customItemsJson: customJson,
       sleepHours: _wellnessTouched ? _sleepHours : null,
       sleepQuality: _wellnessTouched ? _sleepQuality : null,
@@ -484,12 +574,18 @@ class _SymptomPageState extends State<SymptomPage> with WidgetsBindingObserver {
       nightWakes: _wellnessTouched ? _nightWakes : null,
       stressLevel: _wellnessTouched ? _stressLevel : null,
       stressSource: _wellnessTouched ? _stressSource : null,
+      // V13-19：未触碰写 NULL（"没量过" ≠ "量了正常"）。
+      weightKg: _weightTouched ? _weightKg : null,
+      feverC: _feverTouched ? _feverC : null,
+      flareFlag: _flareTouched ? _flareFlag : null,
+      nocturnalSymptom: _nocturnalTouched ? _nocturnal : null,
     );
     final bathRows = await _bathRepo.listByDate(date);
     if (!mounted) return;
     setState(() {
       _saved = true;
-      _todayBathSummary = bathRows.isEmpty ? null : _formatBathSummary(bathRows);
+      _todayBathSummary =
+          bathRows.isEmpty ? null : _formatBathSummary(bathRows);
       final sev = diarySeverity(
         painLevel: _pain.round(),
         bowelCount: _bowelCount,
@@ -570,6 +666,29 @@ class _SymptomPageState extends State<SymptomPage> with WidgetsBindingObserver {
       final src = '${m['stressSource'] ?? ''}';
       _stressSource = src.isEmpty ? null : src;
       if (_stressSource != null) _wellnessTouched = true;
+      // V13-19：体重/体温只在昨天有值时才沿用（不把"昨天没量"填成今天已量）。
+      final yw = m['weight_kg'] as num?;
+      if (yw != null) {
+        _weightKg = yw.toDouble();
+        _weightTouched = true;
+        _weightCtrl.text = _weightKg!.toStringAsFixed(1);
+      }
+      final yf = m['fever_c'] as num?;
+      if (yf != null) {
+        _feverC = yf.toDouble();
+        _feverTouched = true;
+        _feverCtrl.text = _feverC!.toStringAsFixed(1);
+      }
+      final yFlare = m['flare_flag'];
+      if (yFlare != null) {
+        _flareFlag = yFlare == 1 || yFlare == true;
+        _flareTouched = true;
+      }
+      final yNoct = m['nocturnal_symptom'];
+      if (yNoct != null) {
+        _nocturnal = yNoct == 1 || yNoct == true;
+        _nocturnalTouched = true;
+      }
       _markDirty();
     });
   }
@@ -610,8 +729,7 @@ class _SymptomPageState extends State<SymptomPage> with WidgetsBindingObserver {
     final label = labelCtrl.text.trim();
     if (label.isEmpty) return;
     setState(() {
-      _customItems
-          .add({'label': label, 'value': valueCtrl.text.trim()});
+      _customItems.add({'label': label, 'value': valueCtrl.text.trim()});
       _markDirty();
     });
   }
@@ -633,7 +751,7 @@ class _SymptomPageState extends State<SymptomPage> with WidgetsBindingObserver {
     if (v <= 3) return '轻微，可正常活动';
     if (v <= 6) return '中等，有点难受但能忍';
     if (v <= 8) return '较重，影响活动或食欲';
-    return '剧烈，建议尽快就医评估';
+    return '剧烈，请尽快联系医生评估';
   }
 
   @override
@@ -644,6 +762,11 @@ class _SymptomPageState extends State<SymptomPage> with WidgetsBindingObserver {
         automaticallyImplyLeading: !widget.embedded,
         title: const Text('今日打卡'),
         actions: [
+          IconButton(
+            tooltip: '补录过去某天',
+            icon: const Icon(Icons.history),
+            onPressed: _openBackfill,
+          ),
           if (_saved)
             Padding(
               padding: const EdgeInsets.only(right: 16),
@@ -660,7 +783,8 @@ class _SymptomPageState extends State<SymptomPage> with WidgetsBindingObserver {
         ],
       ),
       // U4：保存按钮常驻底部（拇指区），不再随 11 张卡片滚到第 4 屏
-      bottomNavigationBar: _loading
+      // P1-5：读取失败时表单不渲染，保存条一并隐藏，避免把空数据写进库。
+      bottomNavigationBar: _loading || _loadError != null
           ? null
           : _CheckinSaveBar(
               saved: _saved,
@@ -669,8 +793,15 @@ class _SymptomPageState extends State<SymptomPage> with WidgetsBindingObserver {
               onSave: _save,
             ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : ListView(
+          ? const IbdLoadingView(label: '正在读取今日打卡…')
+          : _loadError != null
+              ? IbdErrorView(
+                  title: '今日打卡读取失败',
+                  message: '无法读取本机打卡数据，暂时不能填写。',
+                  detail: _loadError,
+                  onRetry: _retryLoad,
+                )
+              : ListView(
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
               children: [
                 if (_bloatResetNotice) ...[
@@ -695,7 +826,8 @@ class _SymptomPageState extends State<SymptomPage> with WidgetsBindingObserver {
                     title: '快捷模板',
                     trailing: Text(
                       '预填昨日 · 仍需保存',
-                      style: TextStyle(fontSize: 11, color: context.ibd.textSecondary),
+                      style: TextStyle(
+                          fontSize: 11, color: context.ibd.textSecondary),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -755,11 +887,14 @@ class _SymptomPageState extends State<SymptomPage> with WidgetsBindingObserver {
                           // 灰度/色盲下不用颜色也能推出档位（「5」→「4–6 中」）
                           _LegendDot(color: context.ibd.divider, label: '未记录'),
                           const SizedBox(width: 10),
-                          _LegendDot(color: context.ibd.success, label: '1–3 轻'),
+                          _LegendDot(
+                              color: context.ibd.success, label: '1–3 轻'),
                           const SizedBox(width: 10),
-                          _LegendDot(color: context.ibd.warning, label: '4–6 中'),
+                          _LegendDot(
+                              color: context.ibd.warning, label: '4–6 中'),
                           const SizedBox(width: 10),
-                          _LegendDot(color: context.ibd.danger, label: '7–10 重'),
+                          _LegendDot(
+                              color: context.ibd.danger, label: '7–10 重'),
                         ],
                       ),
                       if (_selectedCalDate != null) ...[
@@ -811,8 +946,8 @@ class _SymptomPageState extends State<SymptomPage> with WidgetsBindingObserver {
                           thumbColor: _painColor(_pain),
                           inactiveTrackColor: context.ibd.divider,
                           trackHeight: 6,
-                          thumbShape:
-                              const RoundSliderThumbShape(enabledThumbRadius: 10),
+                          thumbShape: const RoundSliderThumbShape(
+                              enabledThumbRadius: 10),
                         ),
                         child: Semantics(
                           // container: false → 标签并入 Slider 自己的语义节点：
@@ -977,59 +1112,59 @@ class _SymptomPageState extends State<SymptomPage> with WidgetsBindingObserver {
                                   vertical: 12,
                                 ),
                                 decoration: BoxDecoration(
-                                // 明暗自适应：原先写死 primary 底 + Colors.white，
-                                // 暗色下变成「白底 + 浅字」，几乎不可读（U6 真机发现）
-                                color: selected
-                                    ? context.ibd.brandInk
-                                    : (ideal
-                                        ? context.ibd.brandSoft
-                                        : context.ibd.surface),
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(
+                                  // 明暗自适应：原先写死 primary 底 + Colors.white，
+                                  // 暗色下变成「白底 + 浅字」，几乎不可读（U6 真机发现）
                                   color: selected
                                       ? context.ibd.brandInk
-                                      : context.ibd.divider,
-                                  width: selected ? 1.5 : 1,
-                                ),
-                              ),
-                                child: Row(
-                                children: [
-                                  Text(
-                                    '${o.type}',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.w800,
-                                      fontSize: 16,
-                                      color: selected
-                                          ? context.ibd.onBrand
-                                          : context.ibd.textPrimary,
-                                    ),
+                                      : (ideal
+                                          ? context.ibd.brandSoft
+                                          : context.ibd.surface),
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                    color: selected
+                                        ? context.ibd.brandInk
+                                        : context.ibd.divider,
+                                    width: selected ? 1.5 : 1,
                                   ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Text(
-                                      o.label,
+                                ),
+                                child: Row(
+                                  children: [
+                                    Text(
+                                      '${o.type}',
                                       style: TextStyle(
-                                        fontSize: 13.5,
-                                        height: 1.3,
-                                        fontWeight: selected
-                                            ? FontWeight.w600
-                                            : FontWeight.w500,
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 16,
                                         color: selected
                                             ? context.ibd.onBrand
                                             : context.ibd.textPrimary,
                                       ),
                                     ),
-                                  ),
-                                  if (ideal && !selected)
-                                    Text(
-                                      '理想',
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w700,
-                                        color: context.ibd.brandInk,
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Text(
+                                        o.label,
+                                        style: TextStyle(
+                                          fontSize: 13.5,
+                                          height: 1.3,
+                                          fontWeight: selected
+                                              ? FontWeight.w600
+                                              : FontWeight.w500,
+                                          color: selected
+                                              ? context.ibd.onBrand
+                                              : context.ibd.textPrimary,
+                                        ),
                                       ),
                                     ),
-                                ],
+                                    if (ideal && !selected)
+                                      Text(
+                                        '理想',
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                          color: context.ibd.brandInk,
+                                        ),
+                                      ),
+                                  ],
                                 ),
                               ),
                             ),
@@ -1274,8 +1409,8 @@ class _SymptomPageState extends State<SymptomPage> with WidgetsBindingObserver {
                                   }
                                   _markDirty();
                                 }),
-                                selectedColor:
-                                    context.ibd.brandInk.withValues(alpha: 0.18),
+                                selectedColor: context.ibd.brandInk
+                                    .withValues(alpha: 0.18),
                                 checkmarkColor: context.ibd.brandInk,
                                 labelStyle: TextStyle(
                                   color: _jointSites.contains(site)
@@ -1305,7 +1440,8 @@ class _SymptomPageState extends State<SymptomPage> with WidgetsBindingObserver {
                                     ),
                                   ),
                                   trailing: IconButton(
-                                    icon: const Icon(Icons.close_rounded, size: 18),
+                                    icon: const Icon(Icons.close_rounded,
+                                        size: 18),
                                     tooltip: '删除',
                                     onPressed: () => setState(() {
                                       _customItems.removeAt(i);
@@ -1329,6 +1465,111 @@ class _SymptomPageState extends State<SymptomPage> with WidgetsBindingObserver {
                 ),
                 const SizedBox(height: 14),
                 _SectionCard(
+                  title: '体重与体温',
+                  trailing: Text(
+                    '可选',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: context.ibd.textSecondary,
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '不填即「未记录」，不会当成 0 或正常值。',
+                        style: _hintStyle,
+                      ),
+                      const SizedBox(height: 10),
+                      TextField(
+                        key: const ValueKey('checkin-weight'),
+                        controller: _weightCtrl,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        decoration: const InputDecoration(
+                          labelText: '体重（kg）',
+                          hintText: '如 62.5',
+                          helperText: '用于体重趋势；不填表示今天没量',
+                        ),
+                        onChanged: (v) => setState(() {
+                          _weightKg = wellnessNumberFromText(v);
+                          _weightTouched = _weightKg != null;
+                          _saved = false;
+                          _markDirty();
+                        }),
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        key: const ValueKey('checkin-fever'),
+                        controller: _feverCtrl,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        decoration: const InputDecoration(
+                          labelText: '体温（℃）',
+                          hintText: '如 37.2',
+                          helperText: '超过 38℃ 会在发作预警里标红',
+                        ),
+                        onChanged: (v) => setState(() {
+                          _feverC = wellnessNumberFromText(v);
+                          _feverTouched = _feverC != null;
+                          _saved = false;
+                          _markDirty();
+                        }),
+                      ),
+                      if (feverTriggersRed(_feverC)) ...[
+                        const SizedBox(height: 8),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: context.ibd.danger.withValues(alpha: 0.08),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: context.ibd.danger),
+                          ),
+                          child: Text(
+                            '体温超过 38℃：保存后发作预警会标为「警告」；可在复诊时向医生出示，或按医嘱处理。',
+                            style: TextStyle(
+                              fontSize: 12,
+                              height: 1.45,
+                              color: context.ibd.danger,
+                            ),
+                          ),
+                        ),
+                      ],
+                      const Divider(height: 20),
+                      _SwitchRow(
+                        key: const ValueKey('checkin-nocturnal'),
+                        label: '夜间症状',
+                        hint: '夜里因腹痛/腹泻醒来或明显加重',
+                        value: _nocturnal,
+                        onChanged: (v) => setState(() {
+                          _nocturnal = v;
+                          _nocturnalTouched = true;
+                          _saved = false;
+                          _markDirty();
+                        }),
+                      ),
+                      const Divider(height: 1),
+                      _SwitchRow(
+                        key: const ValueKey('checkin-flare'),
+                        label: '今日急性加重',
+                        hint: '症状明显加重、需要额外处理时打开',
+                        value: _flareFlag,
+                        onChanged: (v) => setState(() {
+                          _flareFlag = v;
+                          _flareTouched = true;
+                          _saved = false;
+                          _markDirty();
+                        }),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+                _SectionCard(
                   title: '睡眠与压力',
                   trailing: Text(
                     '可选',
@@ -1341,7 +1582,8 @@ class _SymptomPageState extends State<SymptomPage> with WidgetsBindingObserver {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('睡眠时长 ${_sleepHours.toStringAsFixed(1)} 小时', style: _hintStyle),
+                      Text('睡眠时长 ${_sleepHours.toStringAsFixed(1)} 小时',
+                          style: _hintStyle),
                       Slider(
                         value: _sleepHours,
                         min: 0,
@@ -1566,7 +1808,6 @@ class _CheckinSaveBar extends StatelessWidget {
   }
 }
 
-
 class _BristolOption {
   const _BristolOption(this.type, this.label);
   final int type;
@@ -1627,6 +1868,7 @@ class _SectionCard extends StatelessWidget {
 
 class _SwitchRow extends StatelessWidget {
   const _SwitchRow({
+    super.key,
     required this.label,
     required this.value,
     required this.onChanged,
@@ -1707,7 +1949,8 @@ class _LegendDot extends StatelessWidget {
           decoration: BoxDecoration(color: color, shape: BoxShape.circle),
         ),
         const SizedBox(width: 4),
-        Text(label, style: TextStyle(fontSize: 11, color: context.ibd.textSecondary)),
+        Text(label,
+            style: TextStyle(fontSize: 11, color: context.ibd.textSecondary)),
       ],
     );
   }
