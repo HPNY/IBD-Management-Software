@@ -380,7 +380,7 @@
 | 引擎判定 | 模板命中（至少 1 项）→ `engine=skill`；否则走 LLM → `ai`；0 项 → `ai-empty` 归一为 `ai` | — | App 本地全命中直接记 `skill`（`main.py:65-81`、`parse-source.ts:15-22`） |
 | 来源 source | App 保存时「本次含解析来的项且解析过」→ `skill`/`ai`，否则 `manual`；服务端 confirm 按 `job.engine` | `manual` | 旧数据不回填（`parse-source.ts:24-31`） |
 | 异常标记 | value > refMax → high（↑）；value < refMin → low（↓）；任一缺失不标 | 不标 | 套餐项用硬编码范围；非套餐解析项用报告范围（`lab_panels.dart:28-34`、`lab_entry_page.dart:429-458`） |
-| 原件删除 | 非 `inline://` 的 objectKey：App 解析完成后立即删；Web 在 confirm 时删 | 删 | inline 任务跳过；失败静默（`parse.service.ts:216-230`） |
+ | 原件删除 | 非 `inline://` 的 objectKey：App 解析结束后立即删（成功/失败/超时都删，`parse_source_purge.dart`）；Web 在 confirm 时删；服务端 sweep 对超过 `PARSE_SOURCE_RETENTION_HOURS`（默认 24h）的 done/failed 任务兜底删 | 删 | inline 任务跳过；`retainSource=true`（用户明确要求永久保留）永不删；删除失败不置 `sourceDeleted`，留给下一轮 sweep（`parse-source-sweep.service.ts`） |
 | 模板生成 | 仅服务端 confirm 且医院+报告类型齐全时建/升版本（minor+1） | 开 | App 端不生成服务端模板；Web 可传 `generateSkill:false` 关闭（`parse.service.ts:200-214`） |
 
 ### 4.4 边界与异常
