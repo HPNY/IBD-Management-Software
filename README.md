@@ -202,7 +202,7 @@ Actions: https://github.com/HPNY/IBD-Management-Software/actions
 |------|------|
 | **v0.1.0** | Local-first MVP: labs/medication/injection/check-in, SQLCipher, parse+Skill, ciphertext sync, dashboard UI & five tabs, analysis page (trends/timeline/exams & surgery/bowel/summary/flare warning), smoke/E2E green (not device-verified) |
 
-Open items are tracked in the **[session worklist](docs/session-worklist.md)** (real-device acceptance, real push, WeChat mini program, PC Web, delete source after parse, doctor client, etc.). Config hardening is complete ([checklist](docs/config-hardening-checklist.md)). System push (local baseline + FCM opt-in) is described in [push-privacy](docs/push-privacy.md).
+Open items are tracked in the **[session worklist](docs/session-worklist.md)** (real-device acceptance, real push, WeChat mini program sign-in and subscription messages, PC Web runtime verification, doctor client, etc.). Parse-source cleanup is closed (2026-12-22, B4): the source is deleted on successful parse, and failed/cancelled/stale sources are swept by the API within 24 hours (`PARSE_SOURCE_SWEEP_*`; see [remediation handbook B4](docs/IBDERS-整改任务总册.md)). Config hardening is complete ([checklist](docs/config-hardening-checklist.md)). System push (local baseline + FCM opt-in) is described in [push-privacy](docs/push-privacy.md).
 
 ### Worklist status rules
 

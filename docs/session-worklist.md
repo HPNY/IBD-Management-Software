@@ -25,8 +25,8 @@
 | ID | 任务 | 状态 | 验收标准 |
 |----|------|------|----------|
 | T3.1 | Taro 脚手架 + `api-client` / 共享类型接入 | 已完成 | 可编译预览，类型与 domain-types 一致 · `apps/miniapp` + `packages/api-client` |
-| T3.2 | MVP 四页：检验查看 / 打卡 / 注射提醒 / 摘要分享 | 已完成 | 四页可用，不做 PDF 解析 / 独立排便 / 年度报告 |
-| T3.3 | 微信登录 + 订阅消息推送 | 进行中 | 非登录墙 · `wx_auth.ts` 已实现；**模板 ID / 微信 appid 待配** |
+| T3.2 | MVP 四页：检验查看 / 打卡 / 注射提醒 / 摘要分享 | 已完成（2026-12-22 变更：注射页已下线） | 四页可用，不做 PDF 解析 / 独立排便 / 年度报告；**2026-12-22 B7（P1-9）：小程序无注射数据源、注射页恒空，已从 `apps/miniapp/src/app.config.ts` 的 pages / tabBar 下线，现 4 页 / tabBar 4 项；见 `docs/IBDers-remediation/B7.md`** |
+| T3.3 | 微信登录 + 订阅消息推送 | 阻塞（缺微信 appid / 模板 ID） | 非登录墙；**2026-12-22 B7（P1-8）：原 `wx_auth.ts` 是假关联（未走服务端换取会话即当已登录），已删除；真实微信登录待微信 appid 与 HTTPS 合法域名到位后按开放能力重做**；模板 ID / 微信 appid 待配 |
 
 ## P3 · PC Web 四项待完成
 
@@ -42,8 +42,8 @@
 
 | ID | 任务 | 状态 | 验收标准 |
 |----|------|------|----------|
-| T5.1 | API/存储：解析完成后删除云端原件 | 已完成 | confirm 后（或用户勾选后）云端 PDF 删除 · `sourceDeleted` + `delete-source` + `files/object` DELETE |
-| T5.2 | App：解析后删除开关 + 「用完即删」文案 | 已完成 | 解析完成后自动删原件；同意弹窗写明「用完即删」 |
+| T5.1 | API/存储：解析完成后删除云端原件 | 已完成 | confirm 后（或用户勾选后）云端 PDF 删除 · `sourceDeleted` + `delete-source` + `files/object` DELETE；**2026-12-22 B4 补全：解析失败 / 取消 / 过期未确认的原件由 `ParseSourceSweepService` 定时 sweep 在 24h 内删除（`PARSE_SOURCE_SWEEP_ENABLED`、`PARSE_SOURCE_SWEEP_INTERVAL_MS`=3600000、`PARSE_SOURCE_RETENTION_HOURS`=24），`retainSource=true` 跳过；见 `docs/IBDers-remediation/B4.md`** |
+| T5.2 | App：解析后删除开关 + 「用完即删」文案 | 已完成 | 解析完成后自动删原件；同意弹窗写明「用完即删」；**2026-12-22 B4：失败 / 取消同样触发清理（`purgeAfterParse`），成功即删、失败 / 取消由服务端 sweep 24h 内兜底，文案改「24 小时内删除」** |
 | T5.3 | local-first Phase0 勾选 A/B/C/D 与同步模型 | 已完成 | A/B/C/D + E2E 密文 + 无登录墙 · 书面冻结 2026-09 |
 
 ## P5 · Skill 社区 / 医生端 / 年度报告 / V2 扩展
@@ -97,6 +97,7 @@
 | T1.2 | T1 审阅修复：疲劳开关关闭不残留滑块旧值 | 已完成 | 裁决「问题5 立疲劳小任务」：关态保存写 null；新增 `checkin_fatigue_ui_test` 回归 · `task/t1.2-fatigue-toggle-fix` |
 | T0.4 | 依赖安全治理（CI 门禁修复） | 已完成 | 裁决「T0.4 开工，2a，3a」：overrides 治本生产链 high+critical（--prod 门禁清零）；dev 链 patch 级修复；遗留项与 swiper 验证 BLOCKED 记录于 docs/dependency-audit-notes.md · `task/t0.4-dependency-audit` |
 | T0.4b | 解除 joi 新增 high 公告导致的基线红（2026-11-13） | 已完成 | overrides 定向提升 `joi` 17.13.8→17.13.9（仅补丁级）；`pnpm audit --prod --audit-level=high` 0 high/critical、15 moderate；记录见 docs/dependency-audit-notes.md · `task/t0.4b-joi-audit` |
+| T0.4c | 解除 advisory 库更新导致的 4 high + 1 critical 基线红（2026-12-22） | 已完成 | overrides `cross-spawn`→7.1.2、`unzipper`→0.12.5；`apps/web` `react-router-dom` ^6.26.0→^7.18.8；`pnpm audit --prod --audit-level=high` exit 0（0 high / 0 critical / 18 moderate）；记录见 docs/dependency-audit-notes.md · commit `e517487` |
 | T0.5 | 修复 miniapp 构建 + swiper 限期集成验证 | 已完成 | 裁决「点名 T0.5；swiper 先保留限期验证」：补 babel.config.js + babel-preset-taro + 工作区 TS loader；build:weapp 编译成功，swiper 12.2.0 进产物验证通过；运行时验证随真机验收 · `task/t0.5-miniapp-build-fix` |
 | T2 | 修复检验来源标记失真 | 已完成 | confirm 按任务真实引擎写 source（skill\|ai）；App 三档标记；旧数据不回填（裁决④）；smoke:parse-source 9 断言 + 迁移行为级探针 + flutter 111 全过 · 证据 docs/audit-evidence/t2-lab-source.md · `task/t2-lab-source-accuracy` |
 | T0.6 | 优先修复红 CI：AuthModule DI 接线（R0.13 遗留） | 已完成 | 裁决「CI 红优先修复」：TypeOrmModule.forFeature 补 DevicePubKeyEntity；启动探针证实 DI 恢复；推送后 CI + Fullstack E2E **双绿** · `task/t0.6-auth-di-fix` |
@@ -119,7 +120,7 @@
 | T13 | 检查/手术服务端化（**检查部分=V13-18 已并入清单；手术部分仍待点名**；附件仅评估） | 检查部分已完成（V13-18 + R14-16 解析管线）；手术部分仍待点名 |
 | T14 | Flare 夯实：体温字段/发热条件、评估持久化、摘要复制 | 已完成（2026-12-22，R14-11；库 v32 `flare_assessments` + `flare_repository.dart` + `flare_summary.dart`） |
 | T15 | i18n 中英文界面生效 + 简洁模式真正精简 | 已完成（2026-12-22，R14-17；`app_locale.dart` 三态 + 分析页 13 项/设置页 4 组次要内容隐藏；证据 `docs/audit-evidence/R14-17.md`） |
-| T16 | 跨端同步升级：记录级去重合并、Web↔App 互通、防重复恢复 | 待办 |
+| T16 | 跨端同步升级：记录级去重合并、Web↔App 互通、防重复恢复 | 部分完成（2026-12-22 B6/B7：备份格式与身份常量统一、Web 解析去重与本地检验合并；记录级双向同步仍待办） |
 | T17 | 相机拍照上传（保留文件选择） | 已完成（2026-12-22，R14-18；`core/parse/report_capture.dart` + 双入口；真机验证阻塞） |
 | T18 | 年度报告增强：年度指标趋势图、Web 年报只读/导出 | 待办 |
 | T19 | 解析 Skill 夯实（**已拆入 V13-10/11/25/26**）：check_fn 统一异常判定、multiline 执行、accuracy 统计口径 | 待办 |
@@ -217,7 +218,7 @@
 | R14-14 | 用药监测 + 七类变更史 服务端化 | 已完成｜`services/api/src/database/entities/medication-change.entity.ts`（`MEDICATION_CHANGE_TYPES` 七类 + `LEGACY_MEDICATION_CHANGE_TYPES` 旧编码映射）+ `monitoring-item.entity.ts`（六值频率）+ 迁移 `1728000000000-AddMedicationHistory.ts` + `modules/medication-history`（`POST/GET /api/v1/medication-changes`、`GET/PATCH /:id`、`POST/GET /api/v1/monitoring-items`、`GET/PATCH /:id`，归属 `appUserId` 越权 404）｜`scripts/medication-history-smoke.ts` + `package.json` `smoke:medication-history`｜证据 `audit-evidence/R14-14.md`｜typecheck/build 0 错误、smoke ok:true |
 | R14-18 | 相机拍照上传（保留文件选择） | 已完成｜`core/parse/report_capture.dart`（`kReportCaptureMaxBytes = 20MB`、`kReportCaptureExtensions`、`ReportCapture`、`ReportCaptureException`、抽象 `ReportImagePicker.pickPhoto()`、`CameraReportPicker`（相机 + 长边 2400 + 质量 88）、`captureIssue`/`captureFileName`/`captureSizeLabel` 纯函数）+ `features/lab/lab_entry_page.dart`（新增「拍照」按钮与 `_pickCamera()`、来源文案「相机拍摄/文件选择」、两个入口共用同一解析链路、`_consentAndFill` 空附件提示改「请先拍照或选择报告文件」）+ `ios/Runner/Info.plist`（`NSCameraUsageDescription`/`NSPhotoLibraryUsageDescription`）｜PRD §3.5 中英双文档｜证据 `audit-evidence/R14-18.md`｜6 项新增测试通过（含取消/超限/报错三分支）、`flutter test` 725 项通过、真机相机验证仍阻塞 |
 | R14-19 | 门禁补齐（T8.5 lint 基线 / T8.6 tsconfig / T8.7 dart format） | 已完成｜T8.5：`eslint-suppressions.json` 50 行 → `{}`（16 处 error 清零），11 个源文件补齐失败路径；T8.6：`packages/api-client/tsconfig.json`、`packages/ui-tokens/tsconfig.json` + 两包 `typecheck` 脚本 + `scripts/tsc-noemit.mjs`，eslint 类型感知扩到 `packages/*/src/**/*.ts`；T8.7：`scripts/check-dart-format-changed.mjs` + 根脚本 `format:dart:check` + `ci.yml` flutter-analyze 步骤（`fetch-depth: 0`）｜证据 `audit-evidence/R14-19.md`｜`pnpm lint` 0 error/4 warning、`pnpm -r typecheck` 7/8 包 EXIT=0、dart format 门禁通过且阳性对照退出 1 |
-| R14-20 | 小程序范围评估（本地群组 / 就诊指南 / Skill 社区） | 已评估｜结论：本期不做，维持 5 页壳（`apps/miniapp/src/app.config.ts:2-8` 5 页 / tabBar 5 项）；本地群组/攻略/医保维持 PRD ❌；就诊指南与 App 8 家静态数据重复（`core/geo/geo_profile.dart:39-85`）；唯一可行切片 = Skill 社区只读浏览页（M1，0.5–1 人日），阻塞于微信 appid + HTTPS 合法域名（同 R14-21）｜证据 `audit-evidence/R14-20.md`｜只读评估，未改代码 |
+| R14-20 | 小程序范围评估（本地群组 / 就诊指南 / Skill 社区） | 已评估｜结论：本期不做，维持壳形态（评估时 5 页 / tabBar 5 项；**2026-12-22 B7 / P1-9 已下线注射页，现 4 页 / tabBar 4 项**）；本地群组/攻略/医保维持 PRD ❌；就诊指南与 App 8 家静态数据重复（`core/geo/geo_profile.dart:39-85`）；唯一可行切片 = Skill 社区只读浏览页（M1，0.5–1 人日），阻塞于微信 appid + HTTPS 合法域名（同 R14-21）｜证据 `audit-evidence/R14-20.md`｜只读评估，未改代码 |
 ---
 
 ## 建议开工顺序
@@ -431,3 +432,20 @@
 > 注：`flutter pub get` 会以 LF 重写 `windows/linux/macos` 下 7 个 generated 文件。已用根目录 `.gitattributes` 把这 7 个文件固定为 `text eol=lf`，`pub get` 后不再产生「仅换行差异」的脏文件（2026-11-10 实测：pub get + 全量测试后 `git status` 无 generated 改动）。
 
 **规范提醒**：任何新增工作（含审阅遗留、bugfix、文档）必须**同时**写入本清单（ID/任务/状态/验收），避免会话切换丢失。
+## P12 · 2026-12-22 使用体验与产品缺口整改（B1–B8）
+
+> 来源：`docs/IBDers-使用体验与产品缺口分析报告.md`（P0 ×7、P1 ×15、P2 ×10）。逐条规格 / 决策 / 实现 / 验收证据见 `docs/IBDers-remediation/B1.md`–`B8.md` 与 `docs/IBDERS-整改任务总册.md`。8 批全部落地并通过独立验收；提交拆分见 `docs/IBDers-remediation/git-提交清单.md`。
+
+| 批次 | 主题 | 覆盖问题 | 状态 | 证据 |
+|------|------|----------|------|------|
+| B1 | 入口与导航一致性 | P0-1（简洁模式隐藏检验入口后不可达） | 已完成 | `B1.md`、`apps/mobile/test/p0_1_simple_mode_lab_test.dart` |
+| B2 | 核心流程健壮性 | P0-3 打卡加载失败永久 spinner、P0-4 检验日期无校验、P1-2 补录仅 4 项、P1-3 检验数值不可改 | 已完成 | `B2.md`、`apps/mobile/test/lab_date_input_validation_test.dart` 等 |
+| B3 | 数据可信度与删除闭环 | P1-4 六类记录无编辑/删除、P2-2/P2-3/P2-5 | 已完成 | `B3.md`、`apps/mobile/test/record_actions_repo_test.dart`（18 例）、`record_no_match_guard_test.dart` |
+| B4 | 解析失败隐私闭环 | P0-5 解析失败不删原件、P2-8 | 已完成（24h 真实时序待 S2-2） | `B4.md`、`services/api/scripts/parse-source-purge-smoke.ts` |
+| B5 | 身份模型与越权 | P0-6 会话可匿名铸造 / 越权、P1-14、P1-15、P2-9 | S1+S2 已完成，S3 仅设计 | `B5.md`、`B5-决策.md`、`pnpm --filter @ibd/api run smoke:pop` |
+| B6 | Web 可用性与工程化 | P0-2 Web 趋势无数据源、P2-6、P2-11 | 已完成 | `B6.md`、`apps/web/scripts/parse-items-smoke.mjs`、`pnpm --filter @ibd/web check:bundle` |
+| B7 | 多端协同 | P1-7..P1-13、P2-10（含用户批准扩范围：医生端二维码 / 详情 / 审计、三端构建门禁、小程序下线注射页与删除假微信关联） | 已完成（真机扫码待 S2-4） | `B7.md`、CI `Web build gates` job |
+| B8 | 无障碍与国际化 | P1-1 大字体、P1-5 错误态、P1-6 设置页 i18n | 已完成（真机大字体待 S2-8） | `B8.md`、`apps/mobile/test/text_scaler_compose_test.dart`、`i18n_coverage_test.dart` |
+
+- 验收基线：`flutter test` 825 例全过；`pnpm typecheck` 7 包全过；`pnpm lint` 0 error；CI run 50990574975（`e517487`）7 个 job 全绿。
+- 遗留（不在本次范围或待环境）：U1–U19 见总册 §6；E2E T1–T8 见收尾任务树 `docs/IBDers-收尾任务树.md`（S2 / S3）。

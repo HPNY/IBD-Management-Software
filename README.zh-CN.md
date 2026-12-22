@@ -200,7 +200,7 @@ Actions：https://github.com/HPNY/IBD-Management-Software/actions
 |------|------|
 | **v0.1.0** | 本地优先 MVP：检验/用药/注射/打卡、SQLCipher、解析+Skill、密文同步、UI 仪表盘与五 Tab、分析页（趋势/时间线/检查手术/排便/摘要/发作预警）、CI 冒烟/E2E 全绿（未经真机验收） |
 
-后续未完成项见 **[会话工作清单](docs/session-worklist.md)**（真机验收、推送真发、微信小程序、PC Web、解析后删原件、医生端等）。配置加固已清零（[配置加固清单](docs/config-hardening-checklist.md)）。系统推送（本地保底 + FCM opt-in）见 [push-privacy](docs/push-privacy.md)。
+后续未完成项见 **[会话工作清单](docs/session-worklist.md)**（真机验收、推送真发、微信小程序真实登录与订阅消息、PC Web 运行时验证、医生端等）。解析原件清理已闭环（2026-12-22，B4）：解析成功即删原件；失败 / 取消 / 过期的原件由服务端定时 sweep 在 24 小时内删除（`PARSE_SOURCE_SWEEP_*`，见 [整改任务总册 B4](docs/IBDERS-整改任务总册.md)）。配置加固已清零（[配置加固清单](docs/config-hardening-checklist.md)）。系统推送（本地保底 + FCM opt-in）见 [push-privacy](docs/push-privacy.md)。
 
 ### 工作清单状态规则
 
