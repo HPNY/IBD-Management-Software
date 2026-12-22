@@ -4,6 +4,7 @@ import '../../core/db/repositories.dart';
 import '../../core/medication/medication_change.dart';
 import '../../core/medication/medication_history_repositories.dart';
 import '../../core/medication/monitoring_frequency.dart';
+import '../../core/ui/state_views.dart';
 import '../../core/ui/theme.dart';
 
 /// V13-22：用药变更史（七类）区块。
@@ -88,7 +89,7 @@ class _MedicationChangeSectionState extends State<MedicationChangeSection> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('记录失败：$e')));
+          .showSnackBar(SnackBar(content: Text('记录失败：${ibdErrorMessage(e)}')));
     }
   }
 
@@ -498,7 +499,7 @@ class _MonitoringSectionState extends State<MonitoringSection> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('保存失败：$e')));
+          .showSnackBar(SnackBar(content: Text('保存失败：${ibdErrorMessage(e)}')));
     }
   }
 
@@ -523,7 +524,7 @@ class _MonitoringSectionState extends State<MonitoringSection> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('记录失败：$e')));
+          .showSnackBar(SnackBar(content: Text('记录失败：${ibdErrorMessage(e)}')));
     }
   }
 

@@ -132,10 +132,5 @@ String wellnessBackfillSavedLabel(WellnessBackfillDraft draft) {
   return '${draft.date} 已补录：${parts.join('、')}';
 }
 
-/// 该日已有日记时的提示（补录只改四项，不动其他列）。
-String wellnessBackfillExistingNote(bool hasExisting) => hasExisting
-    ? '这一天已有打卡记录。补录只会更新体重 / 体温 / 急性加重 / 夜间症状四项，腹痛、排便等已填内容保持不变。'
-    : '这一天还没有打卡记录。补录会新建一条日记，只填这四项，其余留空。';
-
 String _fmt(double v) =>
     v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(1);

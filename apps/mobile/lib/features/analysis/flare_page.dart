@@ -6,6 +6,7 @@ import '../../core/flare/flare_repository.dart';
 import '../../core/flare/flare_service.dart';
 import '../../core/flare/flare_summary.dart';
 import '../../core/ui/disclaimer.dart';
+import '../../core/ui/state_views.dart';
 import '../../core/ui/theme.dart';
 
 /// 发作预警页（PRD §2.7.3）。
@@ -77,7 +78,7 @@ class _FlarePageState extends State<FlarePage> {
         );
       } catch (e) {
         // 落库失败不影响本次评估展示，但要让用户知道记录没写进去。
-        _note = '本次评估已显示，但未能写入本机记录：$e';
+        _note = '本次评估已显示，但未能写入本机记录：${ibdErrorMessage(e)}';
       }
       List<FlareAssessment> history = const [];
       try {
@@ -92,7 +93,7 @@ class _FlarePageState extends State<FlarePage> {
       });
     } catch (e) {
       if (!mounted) return;
-      setState(() => _error = '评估失败：$e');
+      setState(() => _error = '评估失败：${ibdErrorMessage(e)}');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -113,7 +114,7 @@ class _FlarePageState extends State<FlarePage> {
       _snack('摘要已复制，可粘贴给医生或在复诊时出示。');
     } catch (e) {
       if (!mounted) return;
-      _snack('复制失败：$e');
+      _snack('复制失败：${ibdErrorMessage(e)}');
     }
   }
 
@@ -130,7 +131,7 @@ class _FlarePageState extends State<FlarePage> {
       }
     } catch (e) {
       if (!mounted) return;
-      _snack('分享失败：$e');
+      _snack('分享失败：${ibdErrorMessage(e)}');
     }
   }
 

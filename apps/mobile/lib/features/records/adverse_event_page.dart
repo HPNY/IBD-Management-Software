@@ -11,6 +11,7 @@ import '../../core/records/adverse_facts.dart';
 import '../../core/records/adverse_sync.dart';
 import '../../core/records/record_repositories.dart';
 import '../../core/ui/record_actions.dart';
+import '../../core/ui/state_views.dart';
 import '../../core/ui/theme.dart';
 
 /// R14-03：不良反应事件页（PRD §2.2.2 :440）。
@@ -80,7 +81,7 @@ class _AdverseEventPageState extends State<AdverseEventPage> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _note = '读取不良反应失败：$e';
+        _note = '读取不良反应失败：${ibdErrorMessage(e)}';
       });
     }
   }
@@ -198,7 +199,7 @@ class _AdverseEventPageState extends State<AdverseEventPage> {
     try {
       message = await _sync();
     } catch (e) {
-      message = '同步失败（数据仍在本机）：$e';
+      message = '同步失败（数据仍在本机）：${ibdErrorMessage(e)}';
     }
     if (!mounted) return;
     setState(() => _syncing = false);

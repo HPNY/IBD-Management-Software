@@ -59,7 +59,10 @@ services:
       NODE_ENV: ${NODE_ENV:?set NODE_ENV explicitly (development|production)}
       RUN_MIGRATIONS: ${RUN_MIGRATIONS:-true}
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
-      DEV_SMS_CODE: ${DEV_SMS_CODE:-}
+      # B10 / S4-8（U8）：不再默认注入空串。空串会让开发短信登录的期望验证码变成空串（H5），
+      # 也会让 env-guard 在生产判错；默认显式回落开发固定码 123456（仅非生产可用），
+      # 生产仍由 env-guard 拦截 123456 / 空串 / 过短 / 占位值，必须显式配置强验证码。
+      DEV_SMS_CODE: ${DEV_SMS_CODE:-123456}
       ENABLE_DEV_SMS_LOGIN: ${ENABLE_DEV_SMS_LOGIN:-true}
       STORAGE_DRIVER: ${STORAGE_DRIVER:-local}
       STORAGE_LOCAL_DIR: /data/uploads

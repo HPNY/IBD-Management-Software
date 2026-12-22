@@ -52,7 +52,8 @@ class _AnnualReportPageState extends State<AnnualReportPage> {
       final r = await _builder.build(year: _year);
       setState(() => _report = r);
     } catch (e) {
-      setState(() => _msg = '生成失败：$e');
+      // U19：错误文案经 ibdErrorMessage 单点转换，不直接拼异常原文。
+      setState(() => _msg = '生成失败：${ibdErrorMessage(e)}');
     }
     // R14-08：趋势图读失败不影响报告正文，单独降级提示。
     try {
@@ -72,7 +73,7 @@ class _AnnualReportPageState extends State<AnnualReportPage> {
       setState(() {
         _trendSeries = const [];
         _trendMetric = null;
-        _trendErr = '趋势数据读取失败：$e';
+        _trendErr = '趋势数据读取失败：${ibdErrorMessage(e)}';
       });
     }
     if (!mounted) return;

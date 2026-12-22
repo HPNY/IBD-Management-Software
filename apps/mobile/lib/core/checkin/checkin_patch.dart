@@ -192,10 +192,18 @@ class CheckinDraft {
   }
 
   /// 只输出 touched 的列，布尔列按 `upsert` 的口径转 1/0。
-  Map<String, Object?> toPatch() {
-    final patch = <String, Object?>{};
+  Map<String, Object?> toPatch() => _rowValues(touched.contains);
+
+  /// U12：整行 upsert 的 25 列取值——输出 [kCheckinColumns] 的全部列，
+  /// 未提供的字段同样落键（值为 null）。与 [toPatch] 共用同一份列名/类型映射，
+  /// `SymptomRepository.upsert` 不再手写第二份 map；`id`/`date`/`data_flags`
+  /// 不属于可写列，由仓库自行维护。
+  Map<String, Object?> toFullRow() => _rowValues((_) => true);
+
+  Map<String, Object?> _rowValues(bool Function(String column) include) {
+    final row = <String, Object?>{};
     void put(String column, Object? value) {
-      if (touched.contains(column)) patch[column] = value;
+      if (include(column)) row[column] = value;
     }
 
     put('pain_level', painLevel);
@@ -225,11 +233,11 @@ class CheckinDraft {
     put('flare_flag', flareFlag == null ? null : (flareFlag! ? 1 : 0));
     put('nocturnal_symptom',
         nocturnalSymptom == null ? null : (nocturnalSymptom! ? 1 : 0));
-    // 不变式：patch 的键必须是 kCheckinColumns 的子集。
+    // 不变式：输出行的键必须是 kCheckinColumns 的子集。
     // 将来加字段却忘了同步 kCheckinColumns，debug 构建会立刻炸在这里，
     // 而不是等到 SQL 报「no column named xxx」。
-    assert(patch.keys.every(kCheckinColumns.contains));
-    return patch;
+    assert(row.keys.every(kCheckinColumns.contains));
+    return row;
   }
 
   /// `custom_items` 是否是合法 JSON 数组（空串视为未填）。

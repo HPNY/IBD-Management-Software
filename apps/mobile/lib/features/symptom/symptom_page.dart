@@ -547,55 +547,74 @@ class _SymptomPageState extends State<SymptomPage> with WidgetsBindingObserver {
                 .map((e) => {'label': e['label'], 'value': e['value']})
                 .toList(),
           );
-    await _repo.upsert(
-      date: date,
-      painLevel: _painTouched ? _pain.round() : null,
-      diarrheaCount: _diarrheaTouched ? _diarrhea : null,
-      stoolType: _stoolTouched ? _stoolType : null,
-      bloodyStool: _bloodTouched ? _blood : null,
-      // T1.1（裁决 B）：仅实际录入腹胀才写非空值（非空值会解除修复标记）；
-      // 开关关闭时写 null，避免误清标记，也避免残留滑块旧值。
-      bloating: _bloatingFlag ? _bloating.round() : null,
-      // T1.2：疲劳同构修复——开关关闭时不写滑块旧值，写 null（未记录）。
-      fatigue: _fatigueFlag ? _fatigue.round() : null,
-      nausea: _nauseaTouched ? _nausea : null,
-      overallFeeling: _feelingTouched ? _feeling : null,
-      urgency: _urgencyTouched ? _urgency : null,
-      mucus: _mucusTouched ? _mucus : null,
-      bowelCount: _bowelTouched ? _bowelCount : null,
-      oralUlcer: _oralUlcer,
-      jointPain: _jointPain,
-      jointPainSite:
-          _jointPain && _jointSites.isNotEmpty ? _jointSites.join(',') : null,
-      customItemsJson: customJson,
-      sleepHours: _wellnessTouched ? _sleepHours : null,
-      sleepQuality: _wellnessTouched ? _sleepQuality : null,
-      sleepInsomnia: _wellnessTouched ? _sleepInsomnia : null,
-      nightWakes: _wellnessTouched ? _nightWakes : null,
-      stressLevel: _wellnessTouched ? _stressLevel : null,
-      stressSource: _wellnessTouched ? _stressSource : null,
-      // V13-19：未触碰写 NULL（"没量过" ≠ "量了正常"）。
-      weightKg: _weightTouched ? _weightKg : null,
-      feverC: _feverTouched ? _feverC : null,
-      flareFlag: _flareTouched ? _flareFlag : null,
-      nocturnalSymptom: _nocturnalTouched ? _nocturnal : null,
-    );
-    final bathRows = await _bathRepo.listByDate(date);
-    if (!mounted) return;
-    setState(() {
-      _saved = true;
-      _todayBathSummary =
-          bathRows.isEmpty ? null : _formatBathSummary(bathRows);
-      final sev = diarySeverity(
-        painLevel: _pain.round(),
-        bowelCount: _bowelCount,
-        diarrheaCount: _diarrhea,
-        bloodyStool: _blood,
+    // U13：写库必须有异常边界。失败时保持表单值与草稿、_saved 仍为 false，
+    // 并在底部给出可见反馈；只有 upsert 成功落库后才置「已保存」并清草稿。
+    try {
+      await _repo.upsert(
+        date: date,
+        painLevel: _painTouched ? _pain.round() : null,
+        diarrheaCount: _diarrheaTouched ? _diarrhea : null,
+        stoolType: _stoolTouched ? _stoolType : null,
+        bloodyStool: _bloodTouched ? _blood : null,
+        // T1.1（裁决 B）：仅实际录入腹胀才写非空值（非空值会解除修复标记）；
+        // 开关关闭时写 null，避免误清标记，也避免残留滑块旧值。
+        bloating: _bloatingFlag ? _bloating.round() : null,
+        // T1.2：疲劳同构修复——开关关闭时不写滑块旧值，写 null（未记录）。
+        fatigue: _fatigueFlag ? _fatigue.round() : null,
+        nausea: _nauseaTouched ? _nausea : null,
+        overallFeeling: _feelingTouched ? _feeling : null,
+        urgency: _urgencyTouched ? _urgency : null,
+        mucus: _mucusTouched ? _mucus : null,
+        bowelCount: _bowelTouched ? _bowelCount : null,
+        oralUlcer: _oralUlcer,
+        jointPain: _jointPain,
+        jointPainSite:
+            _jointPain && _jointSites.isNotEmpty ? _jointSites.join(',') : null,
+        customItemsJson: customJson,
+        sleepHours: _wellnessTouched ? _sleepHours : null,
+        sleepQuality: _wellnessTouched ? _sleepQuality : null,
+        sleepInsomnia: _wellnessTouched ? _sleepInsomnia : null,
+        nightWakes: _wellnessTouched ? _nightWakes : null,
+        stressLevel: _wellnessTouched ? _stressLevel : null,
+        stressSource: _wellnessTouched ? _stressSource : null,
+        // V13-19：未触碰写 NULL（"没量过" ≠ "量了正常"）。
+        weightKg: _weightTouched ? _weightKg : null,
+        feverC: _feverTouched ? _feverC : null,
+        flareFlag: _flareTouched ? _flareFlag : null,
+        nocturnalSymptom: _nocturnalTouched ? _nocturnal : null,
       );
-      _severityByDate[date] = sev;
-    });
-    // 已落库，草稿使命结束（不阻塞保存反馈）
-    unawaited(_clearDraft());
+      final bathRows = await _bathRepo.listByDate(date);
+      if (!mounted) return;
+      setState(() {
+        _saved = true;
+        _todayBathSummary =
+            bathRows.isEmpty ? null : _formatBathSummary(bathRows);
+        final sev = diarySeverity(
+          painLevel: _pain.round(),
+          bowelCount: _bowelCount,
+          diarrheaCount: _diarrhea,
+          bloodyStool: _blood,
+        );
+        _severityByDate[date] = sev;
+      });
+      // 已落库，草稿使命结束（不阻塞保存反馈）
+      unawaited(_clearDraft());
+    } catch (e) {
+      if (!mounted) return;
+      // 不丢用户已填内容：不改任何输入状态、不触发 _clearDraft，也不置 _saved。
+      setState(() => _saved = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '保存失败：${ibdErrorMessage(e)}。已填内容仍保留在本页，请重试',
+          ),
+        ),
+      );
+      // U13 补（lead）：_markDirty 的 800ms 节流只写首帧、没有 trailing 写，
+      // 失败时草稿可能还停在拖动前的旧值（如刚打开开关时的 fatigue=0）。
+      // 写库失败后强制把当前表单快照落一次草稿，保证「已填内容仍保留」不只是界面上的。
+      await _persistDraft();
+    }
   }
 
   void _applyQuickTemplate(String feeling) {

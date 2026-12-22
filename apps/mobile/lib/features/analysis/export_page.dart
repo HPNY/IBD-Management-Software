@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/db/repositories.dart';
 import '../../core/export/data_exporter.dart';
 import '../../core/notify/local_notify.dart';
+import '../../core/ui/state_views.dart';
 import '../../core/ui/theme.dart';
 
 /// 数据导出：多表 CSV + JSON，仅本机生成后系统分享。
@@ -50,7 +51,7 @@ class _ExportPageState extends State<ExportPage> {
       final path = await _exporter.exportAllAndShare();
       if (mounted) setState(() => _message = '已生成 CSV 并调起分享：$path');
     } catch (e) {
-      if (mounted) setState(() => _message = '导出失败：$e');
+      if (mounted) setState(() => _message = '导出失败：${ibdErrorMessage(e)}');
     } finally {
       if (mounted) setState(() => _busy = false);
     }

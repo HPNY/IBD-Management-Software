@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:sqflite_sqlcipher/sqflite.dart';
 import 'package:uuid/uuid.dart';
 
+import '../checkin/checkin_patch.dart';
+import '../lab/lab_date_cleanup.dart';
 import '../lab/lab_panels.dart';
 import '../lab/lab_record_key.dart';
 import '../lab/lab_value.dart';
@@ -314,6 +316,81 @@ class LabRepository {
         labId: labId,
         date: '${labRows.first['date']}',
         items: [for (final it in items) Map<String, dynamic>.from(it)],
+      );
+    });
+  }
+
+  /// U14：已入库检验日期的一次性清洗（可重复执行，幂等）。
+  ///
+  /// - 默认 `apply: false` 为 dry-run：只读事务内统计并返回计划，不改任何行；
+  /// - `apply: true` 时在**同一事务**里：
+  ///   1. 把可解析但非规范的 `labs.date` 改写为 [normalizeLabDate] 的规范值；
+  ///   2. 同步该记录的 `lab_wide.date` 与 `timeline_events.at`
+  ///      （仅 `type = 'lab'` 且 `ref_id = 'lab:<labId>'` 的那一条事件）；
+  /// - 无法解析的日期（空串、乱串、不存在的日期）绝不猜测、不改写，只列入报告；
+  /// - 已经规范的记录不改写；`lab_items`、医院、来源、`date_source` 等均不动；
+  /// - 写入失败时整个事务回滚，不会留下三表不一致的半成品。
+  ///
+  /// 返回的 [LabDateCleanupReport] 含清洗前后计数、逐条待归一/无法解析清单，
+  /// 可直接 `toReportText()` 输出给用户审阅。
+  Future<LabDateCleanupReport> cleanupInvalidLabDates({
+    bool apply = false,
+  }) async {
+    final db = await _db;
+    return db.transaction((txn) async {
+      Future<List<Map<String, dynamic>>> readLabs() => txn.query(
+            'labs',
+            columns: ['id', 'date'],
+            orderBy: 'id ASC',
+          );
+      final beforeRows = await readLabs();
+      final plan = planLabDateCleanup(beforeRows);
+      var updatedLabs = 0;
+      var labWideRowsUpdated = 0;
+      var timelineRowsUpdated = 0;
+      if (apply) {
+        for (final entry in plan.changes) {
+          final normalized = entry.normalizedDate!;
+          updatedLabs += await txn.update(
+            'labs',
+            {'date': normalized},
+            where: 'id = ?',
+            whereArgs: [entry.labId],
+          );
+          // 只统计真正被改写的派生行；缺失的派生行（旧库/异常中断）不阻断清洗。
+          labWideRowsUpdated += await txn.update(
+            'lab_wide',
+            {'date': normalized},
+            where: 'lab_id = ? AND date <> ?',
+            whereArgs: [entry.labId, normalized],
+          );
+          timelineRowsUpdated += await txn.update(
+            'timeline_events',
+            {'at': normalized},
+            where: 'type = ? AND ref_id = ? AND at <> ?',
+            whereArgs: [
+              TimelineEventType.lab.code,
+              'lab:${entry.labId}',
+              normalized,
+            ],
+          );
+        }
+      }
+      final afterPlan = apply ? planLabDateCleanup(await readLabs()) : plan;
+      return LabDateCleanupReport(
+        applied: apply,
+        total: plan.total,
+        canonicalBefore: plan.canonicalCount,
+        normalizableBefore: plan.normalizeCount,
+        unparseableBefore: plan.unparseableCount,
+        updatedLabs: updatedLabs,
+        labWideRowsUpdated: labWideRowsUpdated,
+        timelineRowsUpdated: timelineRowsUpdated,
+        canonicalAfter: afterPlan.canonicalCount,
+        normalizableAfter: afterPlan.normalizeCount,
+        unparseableAfter: afterPlan.unparseableCount,
+        normalizedEntries: plan.changes,
+        unparseableEntries: plan.unparseable,
       );
     });
   }
@@ -762,39 +839,44 @@ class SymptomRepository {
         dataFlags &= ~kDataFlagBloatingReset;
       }
 
+      // U12：25 个可写列的列名与布尔转 1/0 口径只在 checkin_patch.dart 维护
+      // （kCheckinColumns + CheckinDraft.toFullRow），这里不再手写第二份列 map。
+      // id/date/data_flags 不属于可写列，由仓库自行维护。
+      final values = CheckinDraft(
+        painLevel: painLevel,
+        diarrheaCount: diarrheaCount,
+        stoolType: stoolType,
+        bloodyStool: bloodyStool,
+        bloating: bloating,
+        fatigue: fatigue,
+        nausea: nausea,
+        overallFeeling: overallFeeling,
+        urgency: urgency,
+        mucus: mucus,
+        bowelCount: bowelCount,
+        oralUlcer: oralUlcer,
+        jointPain: jointPain,
+        jointPainSite: jointPainSite,
+        customItemsJson: customItemsJson,
+        sleepHours: sleepHours,
+        sleepQuality: sleepQuality,
+        sleepInsomnia: sleepInsomnia,
+        nightWakes: nightWakes,
+        stressLevel: stressLevel,
+        stressSource: stressSource,
+        weightKg: weightKg,
+        feverC: feverC,
+        flareFlag: flareFlag,
+        nocturnalSymptom: nocturnalSymptom,
+      ).toFullRow();
+
       await txn.insert(
         'symptom_diaries',
-        {
+        <String, Object?>{
           'id': const Uuid().v4(),
           'date': date,
-          'pain_level': painLevel,
-          'diarrhea_count': diarrheaCount,
-          'stool_type': stoolType,
-          'bloody_stool': bloodyStool,
-          'bloating': bloating,
-          'fatigue': fatigue,
           'data_flags': dataFlags,
-          'nausea': nausea == null ? null : (nausea ? 1 : 0),
-          'overall_feeling': overallFeeling,
-          'urgency': urgency == null ? null : (urgency ? 1 : 0),
-          'mucus': mucus == null ? null : (mucus ? 1 : 0),
-          'bowel_count': bowelCount,
-          'oral_ulcer': oralUlcer == null ? null : (oralUlcer ? 1 : 0),
-          'joint_pain': jointPain == null ? null : (jointPain ? 1 : 0),
-          'joint_pain_site': jointPainSite,
-          'custom_items': customItemsJson,
-          'sleep_hours': sleepHours,
-          'sleep_quality': sleepQuality,
-          'sleep_insomnia':
-              sleepInsomnia == null ? null : (sleepInsomnia ? 1 : 0),
-          'night_wakes': nightWakes,
-          'stress_level': stressLevel,
-          'stress_source': stressSource,
-          'weight_kg': weightKg,
-          'fever_c': feverC,
-          'flare_flag': flareFlag == null ? null : (flareFlag ? 1 : 0),
-          'nocturnal_symptom':
-              nocturnalSymptom == null ? null : (nocturnalSymptom ? 1 : 0),
+          ...values,
         },
         conflictAlgorithm: ConflictAlgorithm.replace,
       );

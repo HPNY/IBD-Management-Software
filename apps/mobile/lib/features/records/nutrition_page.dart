@@ -4,6 +4,7 @@ import '../../core/records/nutrition_facts.dart';
 import '../../core/records/record_entities.dart';
 import '../../core/records/record_repositories.dart';
 import '../../core/ui/record_actions.dart';
+import '../../core/ui/state_views.dart';
 import '../../core/ui/theme.dart';
 
 /// V13-33：营养状态记录页（PRD §2.9）。
@@ -47,7 +48,7 @@ class _NutritionPageState extends State<NutritionPage> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _note = '读取营养记录失败：$e';
+        _note = '读取营养记录失败：${ibdErrorMessage(e)}';
       });
     }
   }

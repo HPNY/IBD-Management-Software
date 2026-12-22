@@ -29,6 +29,7 @@ import '../../core/skill/skill_matcher.dart';
 import '../../core/storage/direct_upload_service.dart';
 import '../../core/storage/parse_source_purge.dart';
 import '../../core/ui/cards.dart';
+import '../../core/ui/state_views.dart';
 
 /// 解析填充：返回规范化的检验项列表（不直接落库）。
 typedef LabParseFiller = Future<List<Map<String, dynamic>>> Function({
@@ -445,7 +446,7 @@ class _LabEntryPageState extends State<LabEntryPage> {
       });
     } catch (e) {
       setState(
-          () => _error = e is ReportCaptureException ? e.message : '拍照失败：$e');
+          () => _error = e is ReportCaptureException ? e.message : '拍照失败：${ibdErrorMessage(e)}');
     }
   }
 
@@ -976,7 +977,7 @@ class _LabEntryPageState extends State<LabEntryPage> {
         setState(() => _error = e.toString());
         // 同上：错误也要在屏幕底部可见，不能只写在列表末尾。
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('保存失败：$e')),
+          SnackBar(content: Text('保存失败：${ibdErrorMessage(e)}')),
         );
       }
     } finally {

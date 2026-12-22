@@ -4,6 +4,7 @@ import '../../core/records/immunization_facts.dart';
 import '../../core/records/record_entities.dart';
 import '../../core/records/record_repositories.dart';
 import '../../core/ui/record_actions.dart';
+import '../../core/ui/state_views.dart';
 import '../../core/ui/theme.dart';
 
 /// V13-32：疫苗与感染筛查记录页（PRD §2.10）。
@@ -50,12 +51,15 @@ class _ImmunizationPageState extends State<ImmunizationPage> {
       setState(() {
         _rows = rows;
         _loading = false;
+        // P1-5：重试成功后清掉上一次的行内错误。
+        _note = null;
       });
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _note = '读取记录失败：$e';
+        // P1-5：错误文案经 ibdErrorMessage 单点转换，不再直接拼异常原文。
+        _note = '读取记录失败：${ibdErrorMessage(e)}';
       });
     }
   }
@@ -179,16 +183,8 @@ class _ImmunizationPageState extends State<ImmunizationPage> {
                     ],
                   ),
                 ),
-                if (_note != null) ...[
-                  const SizedBox(height: 6),
-                  Text(
-                    _note!,
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      color: context.ibd.textSecondary,
-                    ),
-                  ),
-                ],
+                if (_note != null)
+                  IbdInlineError(message: _note!, onRetry: _load),
                 const SizedBox(height: 8),
                 RecordSearchField(
                   controller: _search,
@@ -237,6 +233,8 @@ class _ImmunizationPageState extends State<ImmunizationPage> {
     }
     final rows = _visible;
     if (rows.isEmpty) {
+      // P1-5：读取失败时只留顶部行内错误 + 重试，不叠加「暂无记录」空态。
+      if (_note != null) return const SizedBox.shrink();
       // P2-C 硬约束 7：有数据但搜不到 ≠ 没数据。
       // 只在「确实搜了」时才说搜不到；筛选把列表滤空要留给下面的空态文案，
       // 否则用户会以为记录丢了（P2-C 硬约束 7）。

@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/records/psych_facts.dart';
 import '../../core/records/record_repositories.dart';
 import '../../core/ui/record_actions.dart';
+import '../../core/ui/state_views.dart';
 import '../../core/ui/theme.dart';
 
 /// V13-34：轻量心理筛查（PHQ-2 / GAD-2 + 受影响天数）。
@@ -84,7 +85,7 @@ class _PsychPageState extends State<PsychPage> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _note = '读取心理筛查记录失败：$e';
+        _note = '读取心理筛查记录失败：${ibdErrorMessage(e)}';
       });
     }
   }

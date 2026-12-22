@@ -15,7 +15,7 @@ from fastapi import FastAPI, File, Header, HTTPException, UploadFile
 from pydantic import BaseModel
 
 from .ai_engine import ai_parse
-from .pdf import PdfEngineUnavailable, extract_text_or_images
+from .pdf import PdfEngineUnavailable, PdfParseError, extract_text_or_images
 from .skill_engine import load_skill, skill_parse
 
 logger = logging.getLogger("parse-worker")
@@ -227,6 +227,13 @@ async def process_bullmq_job(job, *args: Any) -> dict[str, Any]:
             engine="error",
             error=f"{exc.code}: {exc}",
         ).model_dump()
+    except PdfParseError as exc:
+        # B10 / S4-9（U9）：坏/加密/空页 PDF 是可预期的坏输入，返回稳定错误载荷；
+        # 消费函数正常返回，worker 不因单个坏任务崩掉，后续任务继续处理。
+        payload = ParseResult(
+            engine="error",
+            error=f"{exc.code}: {exc}",
+        ).model_dump()
     logger.info(
         "job %s engine=%s items=%d",
         data.get("jobId") or job.id,
@@ -325,6 +332,13 @@ async def parse_pdf(
         # 引擎未就绪 → 503（依赖不可用），与请求本身的 4xx 区分。
         raise HTTPException(
             status_code=503,
+            detail={"code": exc.code, "message": str(exc)},
+        ) from exc
+    except PdfParseError as exc:
+        # B10 / S4-9（U9）：坏 PDF 是请求内容问题 → 422 并带稳定错误码，不再 500。
+        logger.warning("reject invalid PDF upload: %s", exc)
+        raise HTTPException(
+            status_code=422,
             detail={"code": exc.code, "message": str(exc)},
         ) from exc
 

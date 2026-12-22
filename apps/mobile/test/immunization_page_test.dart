@@ -41,13 +41,31 @@ class _FakeImmunizationRepo extends ImmunizationRepository {
   }
 }
 
-Future<void> _pump(WidgetTester tester, _FakeImmunizationRepo repo) async {
+Future<void> _pump(WidgetTester tester, ImmunizationRepository repo) async {
   tester.view.physicalSize = const Size(390, 2000);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(MaterialApp(home: ImmunizationPage(repo: repo)));
   await tester.pump();
   await tester.pump();
+}
+
+/// U5 / P1-5：前 N 次读取必抛（模拟 SQLCipher 异常），之后恢复正常。
+class _FlakyImmunizationRepo extends ImmunizationRepository {
+  _FlakyImmunizationRepo(this.failuresLeft);
+
+  int failuresLeft;
+  int calls = 0;
+
+  @override
+  Future<List<Map<String, dynamic>>> listAll({String? category}) async {
+    calls++;
+    if (failuresLeft > 0) {
+      failuresLeft--;
+      throw Exception('database is locked');
+    }
+    return const [];
+  }
 }
 
 Future<void> _addOne(
@@ -92,6 +110,36 @@ Future<void> _addOne(
 }
 
 void main() {
+  group('U5 读取失败错误态（P1-5 第 8 页）', () {
+    testWidgets('读取失败：走 ibdErrorMessage 清洗并给重试入口，不显示空态', (tester) async {
+      final repo = _FlakyImmunizationRepo(1);
+      await _pump(tester, repo);
+
+      // 文案经 ibdErrorMessage：剥掉 Exception: 包装，只留可读原因。
+      expect(find.text('读取记录失败：database is locked'), findsOneWidget);
+      expect(find.textContaining('Exception:'), findsNothing);
+      expect(find.text('重试'), findsOneWidget);
+      // 读取失败 ≠ 没记录：不得同时渲染「暂无记录」空态。
+      expect(find.textContaining('暂无记录'), findsNothing);
+    });
+
+    testWidgets('点重试后恢复：错误条消失，空态与新增入口正常', (tester) async {
+      final repo = _FlakyImmunizationRepo(1);
+      await _pump(tester, repo);
+      expect(find.text('重试'), findsOneWidget);
+
+      await tester.tap(find.text('重试'));
+      await tester.pump();
+      await tester.pump();
+
+      expect(repo.calls, 2);
+      expect(find.textContaining('读取记录失败'), findsNothing);
+      expect(find.text('重试'), findsNothing);
+      expect(find.textContaining('暂无记录'), findsOneWidget);
+      expect(find.text('记录一条接种或筛查'), findsOneWidget);
+    });
+  });
+
   testWidgets('空态文案中性：不催促、不建议接种', (tester) async {
     await _pump(tester, _FakeImmunizationRepo());
     expect(find.textContaining('暂无记录'), findsOneWidget);

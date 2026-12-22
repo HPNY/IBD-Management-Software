@@ -6,7 +6,14 @@
  * - test- 前缀同样视为占位值；
  * - REDIS_PASSWORD 生产必填、占位值必拒（U10）；
  * - NODE_ENV=prod 别名必须按生产判定（A5）。
+ *
+ * B10 / S4-8（U8）追加用例：
+ * - docker-compose.yml 的 DEV_SMS_CODE 默认值必须是非空开发固定码 123456（不再注入空串）；
+ * - 该默认值在非生产放行（配合 ENABLE_DEV_SMS_LOGIN 默认 true 可启动并登录）；
+ * - 生产仍拒绝 123456 / 空串 / 空白 / 过短 / dev / 占位值（env-guard 未放宽）。
  */
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { assertSafeRuntimeConfig } from "../src/config/env-guard";
 
 function expectThrow(name: string, env: NodeJS.ProcessEnv) {
@@ -106,5 +113,47 @@ expectPass("prod-alias-ok", { ...VALID_PROD, NODE_ENV: "prod" });
 
 // --- 合法生产配置必须放行 ---
 expectPass("prod-ok", { ...VALID_PROD });
+
+// --- B10 / S4-8（U8）：compose 默认 DEV_SMS_CODE 与 env-guard 的配合 ---
+const composeText = readFileSync(
+  resolve(__dirname, "../../../docker-compose.yml"),
+  "utf8",
+);
+const composeSmsMatch = composeText.match(
+  /^\s*DEV_SMS_CODE:\s*\$\{DEV_SMS_CODE:-([^}]*)\}\s*$/m,
+);
+if (!composeSmsMatch) {
+  throw new Error("docker-compose.yml: 未找到 DEV_SMS_CODE 默认值");
+}
+const composeDefaultSms = composeSmsMatch[1];
+if (composeDefaultSms !== "123456") {
+  throw new Error(
+    `docker-compose.yml: DEV_SMS_CODE 默认值应为 123456，实际为 "${composeDefaultSms}"`,
+  );
+}
+console.log(`OK compose-dev-sms-default-is-123456 (${composeDefaultSms})`);
+// 非生产：compose 默认值放行；开发登录开关默认 true 也放行
+expectPass("dev-compose-default-sms-ok", {
+  NODE_ENV: "development",
+  DEV_SMS_CODE: composeDefaultSms,
+  ENABLE_DEV_SMS_LOGIN: "true",
+});
+// 生产：compose 默认值 / 空串 / 空白 / 过短 / dev / 占位值仍全部拒绝
+expectThrow("prod-compose-default-sms-rejected", {
+  ...VALID_PROD,
+  DEV_SMS_CODE: composeDefaultSms,
+});
+expectThrow("prod-empty-sms-rejected", { ...VALID_PROD, DEV_SMS_CODE: "" });
+expectThrow("prod-whitespace-sms-rejected", { ...VALID_PROD, DEV_SMS_CODE: "   " });
+expectThrow("prod-short-sms-rejected", { ...VALID_PROD, DEV_SMS_CODE: "12345" });
+expectThrow("prod-dev-literal-sms-rejected", { ...VALID_PROD, DEV_SMS_CODE: "dev" });
+expectThrow("prod-placeholder-sms-rejected", {
+  ...VALID_PROD,
+  DEV_SMS_CODE: "change-me-sms-code",
+});
+expectThrow("prod-dev-prefix-sms-rejected", {
+  ...VALID_PROD,
+  DEV_SMS_CODE: "dev-sms-code",
+});
 
 console.log("ALL_PASS");

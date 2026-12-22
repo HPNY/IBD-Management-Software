@@ -286,7 +286,7 @@ class _ExamPageState extends State<ExamPage> {
           ? utf8.decode(bytes, allowMalformed: true)
           : (file.path == null ? null : await File(file.path!).readAsString());
     } catch (e) {
-      if (mounted) _snack('读取文件失败：$e');
+      if (mounted) _snack('读取文件失败：${ibdErrorMessage(e)}');
       return;
     }
     if (content == null || content.trim().isEmpty) {
@@ -343,7 +343,7 @@ class _ExamPageState extends State<ExamPage> {
         api.dispose();
       }
     } catch (e) {
-      message = '同步失败（数据仍在本机）：$e';
+      message = '同步失败（数据仍在本机）：${ibdErrorMessage(e)}';
     }
     if (!mounted) return;
     setState(() => _syncingExams = false);
@@ -942,7 +942,7 @@ class _VisitSummaryPageState extends State<VisitSummaryPage> {
       }
     } catch (e) {
       if (!mounted) return;
-      _error = '生成失败：$e';
+      _error = '生成失败：${ibdErrorMessage(e)}';
     }
     if (!mounted) return;
     setState(() => _busy = false);

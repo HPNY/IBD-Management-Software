@@ -113,7 +113,9 @@ void main() {
     });
   });
 
-  group('V13-28 保存反馈与既有记录提示', () {
+  // U11：原「已有日记的提示说明只改四项」用例随过期提示函数（死代码）一并删除；
+  // 该提示已由 symptom_backfill_page.dart:245-254 按条件就地渲染。
+  group('V13-28 保存反馈', () {
     test('空草稿说明未改动任何一项', () {
       const draft = WellnessBackfillDraft(date: '2026-12-20');
       expect(wellnessBackfillSavedLabel(draft), '2026-12-20 未改动任何一项');
@@ -134,12 +136,6 @@ void main() {
       expect(label, contains('体重 58 kg'));
       expect(label, contains('体温 37.2℃'));
       expect(label, contains('夜间症状：有'));
-    });
-
-    test('已有日记的提示说明只改四项', () {
-      expect(wellnessBackfillExistingNote(true), contains('只会更新'));
-      expect(wellnessBackfillExistingNote(true), contains('保持不变'));
-      expect(wellnessBackfillExistingNote(false), contains('新建一条日记'));
     });
   });
 

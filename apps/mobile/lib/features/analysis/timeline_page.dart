@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/timeline/timeline_event.dart';
 import '../../core/timeline/timeline_repository.dart';
+import '../../core/ui/state_views.dart';
 import '../../core/ui/theme.dart';
 import 'clinical_pages.dart';
 
@@ -105,7 +106,7 @@ class _TimelinePageState extends State<TimelinePage> {
       if (!mounted) return;
       setState(() {
         _loadingMore = false;
-        _note = '历史事件加载失败：$e';
+        _note = '历史事件加载失败：${ibdErrorMessage(e)}';
       });
     }
   }
@@ -156,7 +157,7 @@ class _TimelinePageState extends State<TimelinePage> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _note = '读取时间线失败：$e';
+        _note = '读取时间线失败：${ibdErrorMessage(e)}';
       });
     }
   }
