@@ -9,7 +9,8 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "test:parse-items": "node scripts/parse-items-smoke.mjs"
+    "test:parse-items": "node scripts/parse-items-smoke.mjs",
+    "check:bundle": "node -e \"const fs=require('fs');const html=fs.readFileSync('dist/index.html','utf8');const m=html.match(/assets\\/[A-Za-z0-9_.\\-]+\\.js/);if(!m)throw new Error('entry script not found in dist/index.html');const f='dist/'+m[0];const s=fs.statSync(f).size;if(s>409600)throw new Error(m[0]+' '+s+'B exceeds 400kB');console.log('entry OK '+m[0]+' '+s+'B');\""
   },
   "dependencies": {
     "@ibd/api-client": "workspace:*",

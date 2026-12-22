@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { createClient, type IbdApiClient, type LabItemDto } from "@ibd/api-client";
 import { toLabItems } from "../lib/parse-items";
+import { appendLab } from "../lib/lab-local";
 
 interface FileTask {
   file: File;
@@ -18,10 +19,22 @@ function randomHex(): string {
   return Array.from(a, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+/** 决策 #4：服务端没返回 labResultId 时本地兜底，保证「解析成功 → 本机趋势有数据」 */
+function localLabId(): string {
+  try {
+    return `local-${crypto.randomUUID()}`;
+  } catch {
+    console.warn("[IBDers] crypto.randomUUID 不可用，回退到时间戳 id");
+    return `local-${Date.now()}-${randomHex()}`;
+  }
+}
+
 export default function ParseBatch() {
   const [tasks, setTasks] = useState<FileTask[]>([]);
   const [hospital, setHospital] = useState("");
   const [reportType, setReportType] = useState("血常规");
+  // P0-2：本机趋势按「检验日期」归档，默认今天，可手工改成报告上的日期
+  const [labDate, setLabDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -59,6 +72,7 @@ export default function ParseBatch() {
   const runBatch = async () => {
     setBusy(true);
     setMsg(null);
+    let savedCount = 0;
     let api: IbdApiClient;
     try {
       api = await makeClient();
@@ -102,25 +116,49 @@ export default function ParseBatch() {
           continue;
         }
         try {
-          await api.confirmParse(job.id, {
+          const res: { labResultId?: string } = await api.confirmParse(job.id, {
             items,
+            date: labDate || undefined,
             deleteSource: true,
           });
+          // 决策 #4：服务端未返回 id 时本地兜底，并留 warn 证据
+          if (!res.labResultId) {
+            console.warn("[IBDers] confirmParse 未返回 labResultId，使用本地兜底 id 写本机趋势", job.id);
+          }
+          const labResultId = res.labResultId ?? localLabId();
+          // P0-2：解析成功后写回本机，趋势图才有数据（云端写回是既有行为，不新增上传）
+          const saved = appendLab({
+            id: labResultId,
+            date: labDate,
+            items,
+            source: "parse",
+          });
+          if (saved.ok) {
+            savedCount += 1;
+            patch(t.name, {
+              status: "done",
+              items,
+              error: skipped > 0 ? `${skipped} 项定性结果未写回` : undefined,
+            });
+          } else {
+            // 决策 #7：本机写入失败不阻断「完成」，只行内提示
+            patch(t.name, {
+              status: "done",
+              items,
+              error:
+                `已写回云端，但本机趋势保存失败：${saved.reason}` +
+                `（趋势图可能看不到，可到「数据导出」重新导入）`,
+            });
+          }
         } catch (e) {
           // C3：confirm 失败不得删原件，也不得标记 done
           patch(t.name, { status: "failed", error: `写回失败：${String(e)}` });
-          continue;
         }
-        patch(t.name, {
-          status: "done",
-          items,
-          error: skipped > 0 ? `${skipped} 项定性结果未写回` : undefined,
-        });
       } catch (e) {
         patch(t.name, { status: "failed", error: String(e) });
       }
     }
-    setMsg("批量解析完成 · 云端原件默认用完即删");
+    setMsg(`批量解析完成 · 云端原件默认用完即删 · 本机趋势已更新 ${savedCount} 份`);
     setBusy(false);
   };
 
@@ -139,6 +177,14 @@ export default function ParseBatch() {
             />
           </label>
           <label>
+            检验日期{" "}
+            <input
+              type="date"
+              value={labDate}
+              onChange={(e) => setLabDate(e.target.value)}
+            />
+          </label>
+          <label>
             报告类型{" "}
             <select value={reportType} onChange={(e) => setReportType(e.target.value)}>
               <option>血常规</option>
@@ -153,7 +199,16 @@ export default function ParseBatch() {
             accept=".pdf,.png,.jpg,.txt"
             onChange={(e) => onPick(e.target.files)}
           />
-          <button disabled={busy || tasks.length === 0} onClick={runBatch}>
+          <button
+            disabled={busy || tasks.length === 0}
+            onClick={() => {
+              // runBatch 内部逐份 try/catch；这里兜住逃逸异常，避免按钮永久停在「处理中」。
+              runBatch().catch((e: unknown) => {
+                setBusy(false);
+                setMsg(`批量解析中断：${String(e)}`);
+              });
+            }}
+          >
             {busy ? "处理中…" : "开始批量解析"}
           </button>
         </div>

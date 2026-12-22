@@ -1,8 +1,7 @@
 import { useState } from "react";
-import ExcelJS from "exceljs";
+import { LAB_STORAGE_KEY, readLabs } from "../lib/lab-local";
 
 const KEYS = {
-  labs: "ibd_web_labs",
   clinical: "ibd_web_clinical",
 };
 
@@ -10,7 +9,8 @@ export default function DataExport() {
   const [msg, setMsg] = useState<string | null>(null);
 
   const collect = () => {
-    const labs = JSON.parse(localStorage.getItem(KEYS.labs) || "[]");
+    // 走 lab-local 的容错读取：坏 JSON 不再让整个导出页抛异常
+    const labs = readLabs().list;
     const clinical = JSON.parse(localStorage.getItem(KEYS.clinical) || "[]");
     return {
       exportedAt: new Date().toISOString(),
@@ -60,7 +60,8 @@ export default function DataExport() {
     setMsg("已导出 CSV");
   };
 
-  const exportExcel = () => {
+  // exceljs 约 938 kB，改为点击「导出 Excel」时按需加载，避免进主 chunk（P2-11）
+  const exportExcel = async () => {
     const data = collect();
     const labRows: Array<{
       date: string;
@@ -89,6 +90,8 @@ export default function DataExport() {
     }>;
 
     // exceljs：无已知 critical 漏洞的 Excel 生成库（替代 SheetJS xlsx）
+    const mod = await import("exceljs");
+    const ExcelJS = mod.default ?? mod;
     const wb = new ExcelJS.Workbook();
     const labsSheet = wb.addWorksheet("labs");
     labsSheet.columns = [
@@ -106,7 +109,8 @@ export default function DataExport() {
       { header: "conclusion", key: "conclusion" },
     ];
     clinicalRows.forEach((r) => clinicalSheet.addRow(r));
-    void wb.xlsx.writeBuffer().then((buf) => {
+    try {
+      const buf = await wb.xlsx.writeBuffer();
       const blob = new Blob([buf], {
         type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
       });
@@ -115,8 +119,10 @@ export default function DataExport() {
       a.download = `ibders-export-${new Date().toISOString().slice(0, 10)}.xlsx`;
       a.click();
       URL.revokeObjectURL(a.href);
-    });
-    setMsg("已导出 Excel");
+      setMsg("已导出 Excel");
+    } catch (e) {
+      setMsg(`导出 Excel 失败：${String(e)}`);
+    }
   };
 
   const importJson = (file: File | null) => {
@@ -125,7 +131,8 @@ export default function DataExport() {
     reader.onload = () => {
       try {
         const data = JSON.parse(String(reader.result));
-        if (data.labs) localStorage.setItem(KEYS.labs, JSON.stringify(data.labs));
+        if (data.labs)
+          localStorage.setItem(LAB_STORAGE_KEY, JSON.stringify(data.labs));
         if (data.clinical)
           localStorage.setItem(KEYS.clinical, JSON.stringify(data.clinical));
         setMsg("已导入到本机");
@@ -162,7 +169,7 @@ export default function DataExport() {
         <div className="row">
           <button onClick={exportJson}>导出 JSON</button>
           <button onClick={exportCsv}>导出 CSV</button>
-          <button onClick={exportExcel}>导出 Excel</button>
+          <button onClick={() => void exportExcel()}>导出 Excel</button>
           <button className="ghost" onClick={printSummary}>
             打印就诊摘要
           </button>

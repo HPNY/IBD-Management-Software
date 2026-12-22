@@ -1,6 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
-import ReactECharts from "echarts-for-react";
-import { CORE_LAB_NAMES, type LabItem } from "@ibd/domain-types";
+import { lazy, Suspense, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import { CORE_LAB_NAMES } from "@ibd/domain-types";
+import type { EChartsCoreOption } from "echarts/core";
+import { readLabs } from "../lib/lab-local";
+
+// 组件级懒加载：本机无数据时不渲染图表，echarts 也就不会被下载（B6 规格 1.16）
+const TrendChart = lazy(() => import("../components/TrendChart"));
 
 const RANGES = [
   { key: "3m", label: "近 3 月", days: 90 },
@@ -8,31 +13,14 @@ const RANGES = [
   { key: "all", label: "全部", days: 0 },
 ];
 
-interface LabRecord {
-  id: string;
-  date: string;
-  items: LabItem[];
-}
-
 export default function Trends() {
   const [range, setRange] = useState("1y");
   const [selected, setSelected] = useState<string[]>([
     "超敏C反应蛋白",
     "粪便钙卫蛋白",
   ]);
-  const [labs, setLabs] = useState<LabRecord[]>([]);
-  const [err, setErr] = useState<string | null>(null);
-
-  useEffect(() => {
-    const raw = localStorage.getItem("ibd_web_labs");
-    if (raw) {
-      try {
-        setLabs(JSON.parse(raw) as LabRecord[]);
-      } catch {
-        setErr("本机数据解析失败");
-      }
-    }
-  }, []);
+  // 本机数据只在挂载时读一次；跨标签页同步不在本批范围（决策 #8）
+  const [{ list: labs, error: err }] = useState(() => readLabs());
 
   const filtered = useMemo(() => {
     const r = RANGES.find((x) => x.key === range)!;
@@ -42,7 +30,7 @@ export default function Trends() {
     return labs.filter((l) => new Date(l.date) >= cutoff);
   }, [labs, range]);
 
-  const option = useMemo(() => {
+  const option = useMemo<EChartsCoreOption>(() => {
     const dates = filtered.map((l) => l.date).sort();
     const series = selected.map((name) => ({
       name,
@@ -108,10 +96,13 @@ export default function Trends() {
         {err && <div className="msg err">{err}</div>}
         {filtered.length === 0 ? (
           <div className="msg">
-            暂无数据 · 可在「数据导出」页导入 JSON，或从 App 同步
+            暂无本机检验数据。<Link to="/parse">去批量解析</Link> 或{" "}
+            <Link to="/export">从 JSON 导入</Link>（数据只存本机）
           </div>
         ) : (
-          <ReactECharts option={option} className="chart" notMerge />
+          <Suspense fallback={<div className="msg">图表加载中…</div>}>
+            <TrendChart option={option} />
+          </Suspense>
         )}
       </div>
     </div>

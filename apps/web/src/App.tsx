@@ -1,10 +1,13 @@
+import { lazy, Suspense } from "react";
 import { NavLink, Route, Routes } from "react-router-dom";
-import ParseBatch from "./pages/ParseBatch";
-import Trends from "./pages/Trends";
-import ClinicalEdit from "./pages/ClinicalEdit";
-import DataExport from "./pages/DataExport";
-import SkillCommunity from "./pages/SkillCommunity";
-import Skills from "./pages/Skills";
+
+// 路由懒加载：echarts（趋势页）与 exceljs（导出页）不再进首屏 chunk（B6 规格 1.16）
+const ParseBatch = lazy(() => import("./pages/ParseBatch"));
+const Trends = lazy(() => import("./pages/Trends"));
+const ClinicalEdit = lazy(() => import("./pages/ClinicalEdit"));
+const DataExport = lazy(() => import("./pages/DataExport"));
+const SkillCommunity = lazy(() => import("./pages/SkillCommunity"));
+const Skills = lazy(() => import("./pages/Skills"));
 
 const tabs = [
   { to: "/", label: "趋势分析" },
@@ -34,25 +37,19 @@ export default function App() {
               {t.label}
             </NavLink>
           ))}
-          <a
-            className="tab"
-            href="/lab-panels.html"
-            target="_blank"
-            rel="noreferrer"
-          >
-            检验套餐模板
-          </a>
         </nav>
       </header>
       <main className="main">
-        <Routes>
-          <Route path="/" element={<Trends />} />
-          <Route path="/parse" element={<ParseBatch />} />
-          <Route path="/clinical" element={<ClinicalEdit />} />
-          <Route path="/export" element={<DataExport />} />
-          <Route path="/skills" element={<Skills />} />
-          <Route path="/skill-community" element={<SkillCommunity />} />
-        </Routes>
+        <Suspense fallback={<div className="msg">加载中…</div>}>
+          <Routes>
+            <Route path="/" element={<Trends />} />
+            <Route path="/parse" element={<ParseBatch />} />
+            <Route path="/clinical" element={<ClinicalEdit />} />
+            <Route path="/export" element={<DataExport />} />
+            <Route path="/skills" element={<Skills />} />
+            <Route path="/skill-community" element={<SkillCommunity />} />
+          </Routes>
+        </Suspense>
       </main>
     </div>
   );
