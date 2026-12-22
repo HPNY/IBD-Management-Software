@@ -449,3 +449,23 @@
 
 - 验收基线：`flutter test` 825 例全过；`pnpm typecheck` 7 包全过；`pnpm lint` 0 error；CI run 50990574975（`e517487`）7 个 job 全绿。
 - 遗留（不在本次范围或待环境）：U1–U19 见总册 §6；E2E T1–T8 见收尾任务树 `docs/IBDers-收尾任务树.md`（S2 / S3）。
+
+## P13 · 2026-12-22 收尾：提交基线 / CI / B10 九项 / S2 走查（lead）
+
+> 对应收尾任务树 `tree-e8dde37e972ae816`（S1–S7）。
+
+| 项 | 内容 | 状态 | 证据 |
+|----|------|------|------|
+| S1 提交与基线 | 基线 `6e1b96a` + 8 批 commit `731190b`→`c1b4a43` + docs `2a18de3` + 依赖审计修复 `e517487` + 文档同步 `b8aac05`；CI 50991475858 全绿 | 完成 | `docs/IBDers-remediation/git-提交清单.md` |
+| S4 / B10 九项 | U19 错误文案统一、U5 两页错误态、U13 打卡保存 try/catch（lead 补丁：失败后 `await _persistDraft()` 强制落草稿）、U11 删死代码、U12 列名单一来源、U14 非法日期清洗工具（默认 dry-run）、U7 强制显式 REDIS_URL（成功路径待环境）、U8 compose DEV_SMS_CODE 默认 123456、U9 坏 PDF 422 | 完成（U7 partial） | `docs/IBDers-remediation/B10.md`；提交 `67cb0e1` |
+| S2-5 T5 打卡/检验 | 非法日期拦截、正常保存、记录展开、改值 5.2→3.1「已人工修正」实测通过；清除单位仅 widget test | 完成 | `docs/IBDers-remediation/S2-移动端走查记录.md`、`S2-evidence/01..16` |
+| S2-6 T6 记录六页 | 六页空态 + 疾病事件新增/校验/日期选择/搜索无匹配/删除确认/撤销恢复 | 完成 | 同上 §3、`S2-evidence/20..34` |
+| S2-7 T7 中英/大字体 | 壳层/设置页英文、首页主体仍中文（S2-F6 P2）；大字体 1.25× 生效；错误态未注入 | 完成（部分） | 同上 §4、`S2-evidence/43` `44` |
+| S2-8 T8 字体叠加 | 模拟器：1.26× → +系统 1.3 约 1.36× → +2.0 约 1.76× → +3.0 被 2.0× 上限截住 | 完成（模拟器非真机） | 同上 §4.3、`S2-evidence/40..42` |
+| S2-1..S2-4 T1–T4 | docker compose / 24h sweep / Web PDF→趋势 / 医生端扫码 | blocked（本机无 docker/WSL） | 总册 §3.5 |
+| S5 PoP | 三端客户端 0/3 就绪，S5-1 不能关闭；建议子项 S5-1a..g | blocked（待排期） | `docs/IBDers-remediation/S5-PoP现状评估.md` |
+| S6 产品决策 | G1–G7 + U4 建议稿，全部待拍板 | blocked（待签字） | `docs/IBDers-remediation/S6-产品决策建议.md` |
+| S3 / B9 | U1 虚拟化、U2 视觉 token 与深色、U3 advisoryHitsIn、U16 echarts 裁剪、U17 localStorage 跨标签同步 | 待做 | 总册 §5.4 |
+
+- 验收基线（`c0e61e5`）：`flutter test` `00:47 +841: All tests passed!`；`pnpm typecheck` 全过；`pnpm lint` 0 errors 4 warnings；`@ibd/api build` 通过；`smoke:env` ALL_PASS；parse-worker 四测试 ALL_PASS；CI run `51013102510`（7 job）与 `CI-fullstack-e2e` run `51013102511` 全 success。
+- 新发现（未修）：S2-F1（P1，正常检验值显示「未测」：`labNumericFlag` 正常返 null → `inflammationLight(null)`→gray→「未测」）、S2-F2（P3 来源 manual）、S2-F3（P3 校验顺序）、S2-F5 一般路径（P2 草稿节流只写首帧）、S2-F6（P2 English 模式首页仍中文）。详见总册 §3.5.1。

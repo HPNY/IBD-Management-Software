@@ -77,8 +77,11 @@ $l = Get-Content 'docs/IBDers-使用体验与产品缺口分析报告.md'
 | B7 | 多端协同：小程序与医生端 | P1-7 … P1-13、P2-I | 790 | task-21 ✅ | task-22 ✅ | 完成 |
 | B8 | 无障碍与国际化 | P1-1、P1-5、P1-6 | 510 | task-23 ✅ + task-27 ✅ | task-24 ✅ | 完成 |
 | G0 | 治理与总册 | 全部 | 本文件 | task-25 ✅ | — | 本册 |
+| B10（后续） | 收尾九项：U19、U5、U13、U11、U12、U14、U7、U8、U9 | §5.2 遗留 | — | b10-fix（S4-1..S4-9）✅ | lead 复测 + CI ✅ | 已提交 `67cb0e1`（2026-12-22）；U7 成功路径待 Redis≥5 环境补测；详见 §3.5.1 |
 
 任务板共 28 个任务，**全部 completed**（含 task-18 B5 验收与 task-25 本册）。
+
+> 2026-12-22 后续：B10 九项已由子代理 b10-fix 交付、lead 复测并补丁后提交（`67cb0e1`）；S2 移动端模拟器走查（T5–T8）已完成，结论回填在 §3.5 与 §3.5.1。
 
 ### 1.2 覆盖矩阵
 
@@ -280,10 +283,34 @@ $l = Get-Content 'docs/IBDers-使用体验与产品缺口分析报告.md'
 | T2 | B5 A10：`docker compose config/up` | docker（本机 `docker --version` 不存在） | 有 docker 的环境执行 `docker compose config` + `up` | B5.md §5.2 A10 |
 | T3 | B7 A11：医生端扫码闭环 | 同时起 services/api + doctor-web + 患者端 | 三端联调手工走查 | B7.md §5.2 A11 |
 | T4 | B6 A7：真实 PDF → 解析 → 趋势出现该点 | API + parse-worker + 真实 PDF | 起 API/worker，上传真实报告，刷新 `/` 看趋势 | B6.md §6.4 |
-| T5 | B2 A11–A14：打卡错误态 / 非法日期 / 检验值编辑 / 补录 9 分区 | 模拟器或真机 | 手工走查（已有等价自动化替代，见 C1） | B2.md §5.2 |
-| T6 | B3 A8–A11：六页同构视觉 / 撤销交互 / 长按 | 模拟器或真机 | 手工走查 | B3.md §6.6 |
-| T7 | B8 A6–A9：大字体叠加、错误态注入、中英切换 | 真机或模拟器 | 步骤见 B8.md §5.8 `:431` | B8.md §5.5 |
-| T8 | B1 A5/A6：真机字体与大字体 1.25× 叠加 | 真机（`flutter build windows --debug` 报 `Unable to find suitable Visual Studio toolchain`） | 真机走查 | B1.md §5.2 |
+| T5 | B2 A11–A14：打卡错误态 / 非法日期 / 检验值编辑 / 补录 9 分区 | ✅ 已走查（2026-12-22 模拟器 AVD `ibd_api34`，APK=HEAD `b8aac05`）：非法日期拦截（SnackBar+行内同文案）/ 正常保存 / 记录展开 / 改值 5.2→3.1「已人工修正」均通过；清除单位勾选仅 widget test | 见 `docs/IBDers-remediation/S2-移动端走查记录.md` §2 | B2.md §5.2 |
+| T6 | B3 A8–A11：六页同构视觉 / 撤销交互 / 长按 | ✅ 已走查：六页空态全部看过；疾病事件新增（必填日期校验→日期选择器→保存）→ 搜索无匹配 → 更多操作 → 删除确认 → 5 秒内撤销恢复 全流程通过；不良反应/就诊记录/疫苗与筛查/营养状态/心理筛查仅空态，未做新增/删除 | 见 S2 走查记录 §3、`S2-evidence/20..34` | B3.md §6.6 |
+| T7 | B8 A6–A9：大字体叠加、错误态注入、中英切换 | ✅ 部分：中英切换实测（壳层/底 Tab/设置页全英文；**首页主体仍中文** → 新发现 S2-F6 P2）；大字体开关实测 ≈1.25×；错误态未在模拟器注入（仍仅 widget test） | 见 S2 走查记录 §4、`S2-evidence/43` `44` | B8.md §5.5 |
+| T8 | B1 A5/A6：真机字体与大字体 1.25× 叠加 | ✅ 已走查（**模拟器**非真机）：标题「我的」bounds 基线 103×77 → 仅大字体 130×95（≈1.26×）→ +系统 font_scale 1.3 为 140×103（≈1.36×，Android 14 非线性缩放）→ +2.0 为 181×131（≈1.76×）→ +3.0 为 208×147（≈2.0×，被 `kMaxTextScale` 截住）；测后已还原 font_scale=1.0、关闭大字体 | 见 S2 走查记录 §4.3、`S2-evidence/40..42` | B1.md §5.2 |
+
+#### 3.5.1 S2 走查与 B10 回填（2026-12-22，lead）
+
+**S2 走查结论**（完整记录：`docs/IBDers-remediation/S2-移动端走查记录.md`；截图 `S2-evidence/`）：
+
+- T5 ✅：打卡/补录/录入检验/检验记录/改值 全链路实测通过（清除单位勾选除外）。
+- T6 ✅：六页空态 + 疾病事件全流程（新增校验、日期选择、搜索无匹配、更多操作、删除确认、撤销恢复）。观察：简洁模式（`analysis_tab.dart:212` `if (!simple) ...[`）会隐藏 疾病事件/不良反应/营养状态/心理筛查/就诊摘要 等记录入口，是否预期需产品确认。
+- T7 ✅ 部分：English 模式仅壳层+设置+少量首页；首页主体仍中文（S2-F6 P2）；「Shots」译名口语化。错误态未注入。
+- T8 ✅：大字体 1.25× 与系统字号叠加生效，2.0× 上限生效（模拟器实测）。
+- T1–T4 ⛔ 仍 blocked（无 docker/WSL）。
+
+**走查新发现（未在 B10 范围，尚未修复）**：
+
+| ID | 级别 | 问题 | 根因 / 位置 |
+|---|---|---|---|
+| S2-F1 | P1 既有 | 正常检验值（参考范围内）在首页三灯与活动度详情显示「未测」：hs-CRP 5.2→3.1 后首页「CRP 偏高」变「CRP 未测」，详情「CRP 3.1 mg/L 未测 2026-12-20」 | `lab_value.dart:192-201` `labNumericFlag` 正常返 null；`activity_service.dart:13-26` `inflammationLight(null)`→gray→「未测」；调用 `dashboard_tab.dart:161-169`、`activity_detail_page.dart:95-102`；`activity_lights_test.dart:8` 固化了该口径 |
+| S2-F2 | P3 | 检验记录卡副标题「来源 manual」直接暴露英文枚举 | `lab_records_page.dart` 卡片副标题 |
+| S2-F3 | P3 | 空表 + 非法日期时只提示「请至少填写一项检验结果」 | `lab_entry_page.dart` `_save()` 校验顺序 |
+| S2-F5 | P2 | 打卡草稿 800ms 节流只写首帧、无 trailing 写：先点「疲劳感明显」开关写 fatigue=0，随后拖滑块到 10 在 800ms 内的改动被丢弃；App 被杀会恢复旧值。**保存失败路径已由 lead 补丁修复**（catch 中 `await _persistDraft();`）；一般编辑路径仍遗留 | `symptom_page.dart:290-300` `_markDirty()` |
+| S2-F6 | P2 | English 模式首页主体仍中文（隐私横幅、今日卡副标题、快捷入口、活动度卡等），中英混杂；「Shots」译名口语化 | i18n 仅壳层+设置（P1-6 范围） |
+
+**B10（S4-1..S4-9）状态**：已提交 `67cb0e1`（27 改 + 6 新，含 `docs/IBDers-remediation/B10.md`）。U19/U5/U13/U11/U12/U14/U8/U9 完成；U7 代码完成、强制显式 `REDIS_URL`，成功路径因本机无 Redis≥5/Docker 未实测（partial）；U14 未在真实用户库执行（默认 dry-run，建议先备份再 apply）。
+
+**lead 复测证据（2026-12-22）**：`flutter test` `00:47 +841: All tests passed!`（含 lead 补丁后）；`pnpm typecheck` 7 包全过；`pnpm lint` 0 errors 4 warnings（均既有文件）；`pnpm --filter @ibd/api build` 通过；`smoke:env` ALL_PASS；parse-worker `test_pdf_invalid` / `test_pdf_engine` / `test_ai_engine` / `test_lab_data_consistency` 全 ALL_PASS。CI run `51013102510`（7 job：Flutter analyze / Lint / Typecheck / Web build gates / API build & smoke / Web parse mapping / Parse worker unit）与 `CI-fullstack-e2e` run `51013102511`（Fullstack E2E）对 HEAD `c0e61e5` 全部 success。
 
 
 ---
@@ -359,7 +386,7 @@ $l = Get-Content 'docs/IBDers-使用体验与产品缺口分析报告.md'
 | E2 | `docker compose config/up` 验证（B5 A10） | 本机 `docker --version` 不存在 | 同上 |
 | E3 | 医生端扫码闭环（B7 A11） | 需同时起 API + doctor-web + 患者端 | 三端联调一次 |
 | E4 | Web 真实 PDF → 解析 → 趋势（B6 A7） | 需 API + parse-worker + 真实报告 | 起服务上传一份真实 PDF，刷新 `/` |
-| E5 | 移动端 UI 走查（B1 A5/A6、B2 A11–A14、B3 A8–A11、B8 A6–A9） | 无 Visual Studio 工具链、无真机 | Android 模拟器（B1 已验证可行：AVD `ibd_api34` + `uiautomator dump`） |
+| E5 | 移动端 UI 走查（B1 A5/A6、B2 A11–A14、B3 A8–A11、B8 A6–A9） | ✅ 2026-12-22 已在 Android 模拟器 AVD `ibd_api34` 完成（见 §3.5.1 / S2 走查记录）；剩余：真机未测、错误态未注入、清除单位勾选与五页新增/删除未实测 | 补真机走查即可完全关闭 |
 
 **E5 是最大的一块**：B1 已经证明「模拟器 + uiautomator dump」这条路能走通，其余四批只是没做。建议统一用这套方法补，不要等真机。
 
@@ -387,7 +414,9 @@ $l = Get-Content 'docs/IBDers-使用体验与产品缺口分析报告.md'
 | U18 | `doctor.controller.ts` 14 行纯格式化改动 | B7 §6.2 声明非本批 | 单独 chore 提交或回退 |
 | U19 | **`features/` 内仍有 23 处内联 `'$e'` 未接入 `ibdErrorMessage`** | lead 实测（`grep "\$e" apps/mobile/lib/features` 后按 `\$e` 词边界过滤）：`analysis/` 12 处 —— `clinical_pages.dart:289,346,945`、`export_page.dart:53`、`annual_report_page.dart:55,75`、`flare_page.dart:80,95,116,133`、`timeline_page.dart:108,159`；`records/` 6 处 —— `adverse_event_page.dart:83,201`、`encounter_page.dart:57`、`immunization_page.dart:58`、`nutrition_page.dart:50`、`psych_page.dart:87`；`medication/medication_history_section.dart:91,501,526` 3 处；`lab/lab_entry_page.dart:448,979` 2 处。B8 只覆盖 8 页（决策第 6 条显式限定范围） | B8 收尾扩围：`ibdErrorMessage` 已存在且单例，机械替换 + 补测试即可；**顺带修掉 P1-5 剩下的第 8 页（encounter / immunization）** |
 
-U6 与 U15 已由 lead 复核关闭（见上表），**当前无带「CI 会红」风险的遗留项**。U1–U5、U7–U14、U16–U19 均为「不阻塞提交」的改进项；其中 **U19 是唯一有明确修复路径、且能顺带补齐 P1-5 尾巴的一项**，建议优先。
+U6 与 U15 已由 lead 复核关闭（见上表），**当前无带「CI 会红」风险的遗留项**。
+
+> **2026-12-22 更新（B10，commit `67cb0e1`）**：U5、U11、U12、U13、U14、U19 已修复/收口；U7 已改为强制显式 `REDIS_URL`（成功路径待有 Redis≥5 环境补测）；U8 已把 compose 默认 `DEV_SMS_CODE` 改为 `123456` 并由 env-guard 拦生产默认值；U9 坏 PDF 已改 422 / 队列返回 engine=error。**仍开放**：U1–U4、U16–U18，以及 S2 走查新登记的 S2-F1（P1，正常值显示未测）、S2-F2/F3（P3）、S2-F5 一般路径（P2）、S2-F6（P2）。U1–U5、U7–U14、U16–U19 均为「不阻塞提交」的改进项；其中 **U19 是唯一有明确修复路径、且能顺带补齐 P1-5 尾巴的一项**，建议优先。
 
 ### 5.3 产品级缺口（不覆盖，需产品决策）
 
@@ -410,7 +439,7 @@ U6 与 U15 已由 lead 复核关闭（见上表），**当前无带「CI 会红�
 | 批次 | 主题 | 覆盖 | 理由 |
 |---|---|---|---|
 | B9 | Web 与性能专项 | U1、U2、U3、U16、U17 | 都在 Web / 列表渲染层，改动集中，可一次做完 |
-| B10 | 移动端健壮性收口 | U11、U12、U13、U14、U15 | 都是 B2/B8 留下的尾巴，改动小、风险低 |
+| B10 ✅ 已完成 | 移动端健壮性收口（实际范围扩为九项） | U19、U5、U13、U11、U12、U14、U7、U8、U9 | 已提交 `67cb0e1`；见 §3.5.1 |
 | B11 | 账号与换机（P1-14 实现） | G2 | 依赖 B5 §5.4 的设计草案，是最大的一块产品缺口 |
 | B12 | 临床评分（G4） | G4 | 需先有临床口径，再谈实现 |
 
