@@ -49,3 +49,20 @@ dev 链 patch 级：follow-redirects 1.16.x、glob@10 10.5.x。
 - **处置**：根 `pnpm.overrides` 增加 `"joi@>=17.1.1 <17.13.9": "17.13.9"`，仅提升补丁版本，不跨主版本。
 - **验证（2026-11-13）**：`pnpm install` 成功；`pnpm audit --prod --audit-level=high` → **0 high / 0 critical，15 moderate**（moderate 低于门禁阈值）。
 - **说明**：该公告在 2026-11-13 的 advisory 库更新后出现，导致 main 及所有分支的 `API build & smoke` 在「Dependency audit」步骤统一变红；本修复解除该基线阻塞。
+
+## 2026-12-22 新增 4 high + 1 critical（advisory 库更新，生产链）
+
+首轮推送（`2a18de3`）后 `CI / API build & smoke` 在「Dependency audit」步骤失败：`pnpm audit --prod --audit-level=high` 报 26 项（21 moderate / 4 high / 1 critical），与 2026-11-13 joi 同类，是 advisory 库更新后的基线阻塞，非本次整改代码引入。本地复现一致。
+
+| 级别 | 包 | 现版本 | 修复版本 | 公告 | 进入路径 | 处置 |
+|---|---|---|---|---|---|---|
+| critical | cross-spawn | 7.0.6 | >=7.1.0 | GHSA-ghv9-86vm-4v8m | apps/miniapp > @tarojs/* > @tarojs/helper > cross-spawn | 根 overrides `cross-spawn@>=7.0.0 <7.1.1` → 7.1.2 |
+| high | cross-spawn | 7.0.6 | >=7.1.0 | GHSA-m6qr-m48x-3xhh | 同上 | 同上 |
+| high | cross-spawn | 7.0.6 | >=7.1.1 | GHSA-w3gc-668g-rf8f | 同上 | 同上 |
+| high | react-router | 6.30.6 | >=7.18.3 | GHSA-x8j4-g9rr-8j87（ReDoS） | apps/web > react-router-dom@6.30.6 > react-router | apps/web 依赖 `react-router-dom` ^6.26.0 → ^7.18.8（仅用 BrowserRouter/Link/useLocation/NavLink/Routes/Route，v7 兼容） |
+| high | unzipper | 0.10.14 | >=0.12.5 | GHSA-2756-j7rr-9464（Zip Slip） | apps/web > exceljs@4.4.0 > unzipper | 根 overrides `unzipper@<=0.12.4` → 0.12.5 |
+
+- **验证（2026-12-22）**：`pnpm install` 成功；`pnpm audit --prod --audit-level=high` → exit 0，**0 high / 0 critical，18 moderate**（低于阈值）。
+- `pnpm typecheck`、`pnpm lint`（0 error）、`pnpm --filter @ibd/api build`、`pnpm --filter @ibd/web build` + `check:bundle`（entry 4968B）、`pnpm --filter @ibd/doctor-web build`、`pnpm --filter @ibd/miniapp build:weapp`、`pnpm --filter @ibd/web test:parse-items` 全过。
+- 说明：`react-router-dom` 6→7 为跨主版本升级；本仓用法均为 v7 保留 API，构建与类型检查通过。运行时路由切换未做浏览器级自动化验证（CI 无 Web E2E）。
+- 本机提示：`vite build` 若报 `[vite:esbuild-transpile] remove ...esbuild-<hash>: Access is denied`，把 `TEMP`/`TMP` 指到仓库内临时目录（构建后删除）即可，与依赖改动无关。
