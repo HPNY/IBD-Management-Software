@@ -4,19 +4,29 @@ import '../../core/db/repositories.dart';
 import '../../core/survey/sf36_scoring.dart';
 import '../../core/survey/sf36_trend.dart';
 import '../../core/survey/survey_kit.dart';
+import '../../core/ui/record_actions.dart';
 import '../../core/ui/theme.dart';
 
 /// 量表：通俗选项 + 示例说明（本地记录，非诊断）
 class SurveyPage extends StatefulWidget {
-  const SurveyPage({super.key});
+  const SurveyPage({super.key, this.repo});
+
+  /// V13-39：允许测试注入仓储（真实环境用本地库）。
+  final QualitySurveyRepository? repo;
 
   @override
   State<SurveyPage> createState() => _SurveyPageState();
 }
 
 class _SurveyPageState extends State<SurveyPage> {
-  final _repo = QualitySurveyRepository();
+  late final QualitySurveyRepository _repo =
+      widget.repo ?? QualitySurveyRepository();
   String _kind = 'PHQ9';
+
+  /// V13-39：量表历史与 8 域趋势默认折叠，只显示最近一次。
+  bool _historyExpanded = false;
+  bool _sf36TrendOpen = false;
+
   /// null = 未作答；未答完不允许保存（B-O-08，避免未答被记 0 分）。
   /// U13 的「尚未作答」文案直接复用这套 null 语义，不再额外维护 Set。
   List<int?> _scores = [];
@@ -47,11 +57,10 @@ class _SurveyPageState extends State<SurveyPage> {
 
   int get _total => _scores.fold(0, (a, b) => a + (b ?? 0));
 
-  Sf36DomainResult? get _sf36Domains => _kind == 'SF36' &&
-          _scores.length == 36 &&
-          _complete
-      ? Sf36Scoring.scoreAll(_scores.cast<int>())
-      : null;
+  Sf36DomainResult? get _sf36Domains =>
+      _kind == 'SF36' && _scores.length == 36 && _complete
+          ? Sf36Scoring.scoreAll(_scores.cast<int>())
+          : null;
 
   List<Sf36TrendPoint> get _sf36Trend => sf36TrendFromHistory(_history);
 
@@ -113,11 +122,167 @@ class _SurveyPageState extends State<SurveyPage> {
     if (mounted) {
       final msg = domains == null
           ? '已保存：${SurveyKit.kindTitle(_kind)} $_total 分 · $band'
-          : '已保存：SF-36 · 简化 $_total 分 · 8 维均分 ${domains.stdAverage}';
+          : '已保存：生活质量自评（简化版）· 简化合计 $_total 分 · '
+              '自算 8 域均分 ${domains.stdAverage}';
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(msg)),
       );
     }
+  }
+
+  /// V13-39：当前量表的历史（仓储按 date DESC 返回，第一条即最近一次）。
+  List<Map<String, dynamic>> get _kindHistory => [
+        for (final h in _history)
+          if ('${h['kind']}' == _kind) h,
+      ];
+
+  Map<String, dynamic>? _latestOf(String kind) {
+    for (final h in _history) {
+      if ('${h['kind']}' == kind) return h;
+    }
+    return null;
+  }
+
+  /// detail_json 中的分档文案（保存时写入，缺失则为空）。
+  String _bandOf(Map<String, dynamic> h) {
+    final raw = '${h['detail_json'] ?? ''}';
+    final m = RegExp(r'"band"\s*:\s*"([^"]+)"').firstMatch(raw);
+    return m?.group(1) ?? '';
+  }
+
+  int? _stdAverageOf(Map<String, dynamic> h) {
+    final m = RegExp(r'"stdAverage"\s*:\s*(\d+)')
+        .firstMatch('${h['detail_json'] ?? ''}');
+    return m == null ? null : int.parse(m.group(1)!);
+  }
+
+  Widget _sectionTitle(String text) => Text(
+        text,
+        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+      );
+
+  /// V13-39：四个量表各显示最近一次（未填显示「未填」），不展开历史。
+  Widget _latestOverview() {
+    const kinds = ['PHQ9', 'IBDQ', 'SF36', 'MiniQoL'];
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: context.ibd.surface,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final k in kinds)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 3),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(
+                    width: 96,
+                    child: Text(
+                      SurveyKit.shortTitle(k),
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: k == _kind
+                            ? context.ibd.brandInk
+                            : context.ibd.textSecondary,
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: Text(
+                      _latestSummary(k),
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: context.ibd.textPrimary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          const SizedBox(height: 4),
+          Text(
+            '只显示各量表最近一次；历史记录在下方按当前量表折叠查看。',
+            style: TextStyle(
+              fontSize: 11,
+              color: context.ibd.textSecondary,
+              height: 1.4,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _latestSummary(String kind) {
+    final h = _latestOf(kind);
+    if (h == null) return '未填';
+    final band = _bandOf(h);
+    final std = _stdAverageOf(h);
+    final tail = std == null ? '' : ' · 简化均分 $std';
+    return '${h['date']} · ${h['total']} 分'
+        '${band.isEmpty ? '' : ' · $band'}$tail';
+  }
+
+  /// P2-B：删除一条量表记录，走统一「二次确认 + 5 秒撤销」。
+  ///
+  /// 量表记录**不提供编辑**：量表是某一次作答的快照，改分数等于改历史；
+  /// 需要修正时应重做一份新记录，旧的删掉。
+  Future<void> _delete(Map<String, dynamic> h) => deleteRecordWithUndo(
+        context,
+        label: '量表记录',
+        detail: _detailOf(h),
+        delete: () => _repo.deleteById('${h['id']}'),
+        restore: _repo.restoreRow,
+        onChanged: _loadHistory,
+      );
+
+  /// 删除确认框里的一行摘要：量表名 · 日期 · 分数。
+  String _detailOf(Map<String, dynamic> h) =>
+      '${SurveyKit.kindTitle('${h['kind']}')} · ${h['date']} · ${h['total']} 分';
+
+  /// V13-39：单条历史记录卡片（折叠与展开共用）。
+  Widget _historyCard(Map<String, dynamic> h) {
+    final raw = '${h['detail_json'] ?? ''}';
+    final band = _bandOf(h);
+    final stdAvg = _stdAverageOf(h);
+    var subtitle = '${h['date']}${band.isEmpty ? '' : ' · $band'}';
+    var titleSuffix = ' · ${h['total']} 分';
+    final domainsM = RegExp(r'"domains"\s*:\s*\{([^}]+)\}').firstMatch(raw);
+    if (stdAvg != null && domainsM != null) {
+      titleSuffix = ' · 简化 ${h['total']} · 均分 $stdAvg';
+      final pairs = <MapEntry<String, int>>[];
+      for (final pm
+          in RegExp(r'"(\w+)"\s*:\s*(\d+)').allMatches(domainsM.group(1)!)) {
+        final id = pm.group(1)!;
+        if (!sf36DomainLabels.containsKey(id)) continue;
+        pairs.add(MapEntry(id, int.parse(pm.group(2)!)));
+      }
+      pairs.sort((a, b) => a.value.compareTo(b.value));
+      final weak = pairs.take(2).map(
+            (e) => '${sf36DomainLabels[e.key]} ${e.value}',
+          );
+      if (weak.isNotEmpty) {
+        subtitle = '$subtitle · 较低：${weak.join(' · ')}';
+      }
+    }
+    return Card(
+      child: ListTile(
+        dense: true,
+        title: Text('${SurveyKit.kindTitle('${h['kind']}')}$titleSuffix'),
+        subtitle: Text(subtitle),
+        trailing: IconButton(
+          icon: const Icon(Icons.delete_outline_rounded, size: 20),
+          tooltip: '删除这条量表记录',
+          color: context.ibd.danger,
+          onPressed: () => _delete(h),
+        ),
+      ),
+    );
   }
 
   @override
@@ -137,8 +302,8 @@ class _SurveyPageState extends State<SurveyPage> {
           SegmentedButton<String>(
             segments: const [
               ButtonSegment(value: 'PHQ9', label: Text('情绪 PHQ-9')),
-              ButtonSegment(value: 'IBDQ', label: Text('肠病 IBDQ')),
-              ButtonSegment(value: 'SF36', label: Text('通用 SF-36')),
+              ButtonSegment(value: 'IBDQ', label: Text('IBDQ 自评')),
+              ButtonSegment(value: 'SF36', label: Text('生活质量自评')),
               ButtonSegment(value: 'MiniQoL', label: Text('快速评分')),
             ],
             selected: {_kind},
@@ -172,6 +337,27 @@ class _SurveyPageState extends State<SurveyPage> {
                     height: 1.45,
                   ),
                 ),
+                // V13-05：可比性禁令常驻显示（仅非空时），防止自评被当作标准分。
+                if (SurveyKit.comparabilityNote(_kind).isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: context.ibd.surface,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: context.ibd.divider),
+                    ),
+                    child: Text(
+                      SurveyKit.comparabilityNote(_kind),
+                      style: TextStyle(
+                        color: context.ibd.textSecondary,
+                        fontSize: 11.5,
+                        height: 1.45,
+                      ),
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 8),
                 Text(
                   _answered == 0
@@ -187,7 +373,7 @@ class _SurveyPageState extends State<SurveyPage> {
                 if (domainResult != null) ...[
                   const SizedBox(height: 8),
                   Text(
-                    '标准 8 维均分 ${domainResult.stdAverage} · 分越高越好',
+                    '简化 8 域均分 ${domainResult.stdAverage}（自算，非标准分）· 分越高越好',
                     style: TextStyle(
                       color: context.ibd.brandInk,
                       fontWeight: FontWeight.w700,
@@ -280,7 +466,8 @@ class _SurveyPageState extends State<SurveyPage> {
                             '${o.value} ${o.label}',
                             style: TextStyle(
                               fontSize: 12,
-                              fontWeight: sel ? FontWeight.w700 : FontWeight.w500,
+                              fontWeight:
+                                  sel ? FontWeight.w700 : FontWeight.w500,
                             ),
                           ),
                           selected: sel,
@@ -311,49 +498,46 @@ class _SurveyPageState extends State<SurveyPage> {
             style: TextStyle(fontSize: 12, color: context.ibd.textSecondary),
           ),
           const SizedBox(height: 20),
-          if (_sf36Trend.isNotEmpty) ...[
-            const Text('SF-36 · 8 维趋势（近 8 次）',
-                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-            const SizedBox(height: 8),
-            _Sf36TrendCard(points: _sf36Trend),
-            const SizedBox(height: 20),
-          ],
-          const Text('历史',
-              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-          const SizedBox(height: 8),
-          ..._history.map((h) {
-            final raw = '${h['detail_json'] ?? ''}';
-            final m = RegExp(r'"band"\\s*:\\s*"([^"]+)"').firstMatch(raw) ??
-                RegExp(r'"band":\s*"([^"]+)"').firstMatch(raw);
-            final bandH = m?.group(1) ?? '';
-            final title = SurveyKit.kindTitle('${h['kind']}');
-            final stdAvgM = RegExp(r'"stdAverage"\s*:\s*(\d+)').firstMatch(raw);
-            final domainsM = RegExp(r'"domains"\s*:\s*\{([^}]+)\}').firstMatch(raw);
-            var subtitle = '${h['date']}${bandH.isEmpty ? '' : ' · $bandH'}';
-            var titleSuffix = ' · ${h['total']} 分';
-            if (stdAvgM != null && domainsM != null) {
-              titleSuffix = ' · 简化 ${h['total']} · 均分 ${stdAvgM.group(1)}';
-              final pairs = <MapEntry<String, int>>[];
-              for (final pm
-                  in RegExp(r'"(\w+)"\s*:\s*(\d+)').allMatches(domainsM.group(1)!)) {
-                final id = pm.group(1)!;
-                if (!sf36DomainLabels.containsKey(id)) continue;
-                pairs.add(MapEntry(id, int.parse(pm.group(2)!)));
-              }
-              pairs.sort((a, b) => a.value.compareTo(b.value));
-              final weak = pairs.take(2).map(
-                    (e) => '${sf36DomainLabels[e.key]} ${e.value}',
-                  );
-              if (weak.isNotEmpty) subtitle = '$subtitle · 较低：${weak.join(' · ')}';
-            }
-            return Card(
-              child: ListTile(
-                dense: true,
-                title: Text('$title$titleSuffix'),
-                subtitle: Text(subtitle),
+          // V13-39：默认只显示各量表最近一次；历史与趋势默认折叠。
+          _sectionTitle('各量表最近一次'),
+          const SizedBox(height: 6),
+          _latestOverview(),
+          const SizedBox(height: 16),
+          if (_kind == 'SF36' && _sf36Trend.isNotEmpty) ...[
+            _sectionTitle('生活质量自评 · 8 域趋势'),
+            TextButton(
+              onPressed: () => setState(() => _sf36TrendOpen = !_sf36TrendOpen),
+              child: Text(
+                _sf36TrendOpen
+                    ? '收起 8 域趋势'
+                    : '查看 8 域趋势（近 ${_sf36Trend.length} 次）',
               ),
-            );
-          }),
+            ),
+            if (_sf36TrendOpen) _Sf36TrendCard(points: _sf36Trend),
+            const SizedBox(height: 8),
+          ],
+          _sectionTitle('历史（${SurveyKit.shortTitle(_kind)}）'),
+          if (_kindHistory.isEmpty)
+            Text(
+              '本量表还没有已保存的记录。',
+              style: TextStyle(
+                fontSize: 12.5,
+                color: context.ibd.textSecondary,
+              ),
+            )
+          else ...[
+            _historyCard(_kindHistory.first),
+            if (_kindHistory.length > 1)
+              TextButton(
+                onPressed: () =>
+                    setState(() => _historyExpanded = !_historyExpanded),
+                child: Text(
+                  _historyExpanded ? '收起历史' : '查看全部 ${_kindHistory.length} 条历史',
+                ),
+              ),
+            if (_historyExpanded)
+              for (final h in _kindHistory.skip(1)) _historyCard(h),
+          ],
         ],
       ),
     );

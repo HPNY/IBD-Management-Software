@@ -2,10 +2,13 @@ import 'package:flutter/material.dart';
 
 import '../../core/db/repositories.dart';
 import '../../core/notify/reminder_scheduler.dart';
+import '../../core/ui/record_actions.dart';
+import '../../core/ui/state_views.dart';
 import '../../core/ui/theme.dart';
 import '../injection/injection_page.dart';
 import 'medication_checkin_page.dart';
 import 'medication_edit_page.dart';
+import 'medication_history_section.dart';
 
 /// 用药管理：注射药品 + 日常用药 + 历史时间轴
 class MedicationPage extends StatefulWidget {
@@ -50,7 +53,7 @@ class _MedicationPageState extends State<MedicationPage> {
         _history = all;
       });
     } catch (e) {
-      if (mounted) setState(() => _error = e.toString());
+      if (mounted) setState(() => _error = ibdErrorMessage(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -76,8 +79,12 @@ class _MedicationPageState extends State<MedicationPage> {
           decoration: const InputDecoration(hintText: '原因（可选）'),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('取消')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('停用')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('取消')),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('停用')),
         ],
       ),
     );
@@ -87,6 +94,75 @@ class _MedicationPageState extends State<MedicationPage> {
     await ReminderScheduler.syncAll();
     await _load();
   }
+
+  /// P2-B：删除一条用药。
+  ///
+  /// 守卫（B3-决策.md §1 U2）：有服药打卡 / 用药变更史 / 不良反应任一引用时
+  /// **不允许硬删**——`adverse_events.medication_id` 是 `ON DELETE CASCADE`
+  /// 且 `PRAGMA foreign_keys = ON`，硬删会静默级联删掉不良反应史。
+  /// 无引用才允许删，删除后仍要 `ReminderScheduler.syncAll()` 重排提醒。
+  Future<void> _delete(Map<String, dynamic> med) async {
+    final id = '${med['id']}';
+    List<String> blockers;
+    try {
+      blockers = await _meds.deleteBlockers(id);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _error = ibdErrorMessage(e));
+      return;
+    }
+    if (!mounted) return;
+    if (blockers.isNotEmpty) {
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('这条用药不能直接删除'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final b in blockers)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(
+                    '· $b',
+                    style: const TextStyle(fontSize: 13, height: 1.5),
+                  ),
+                ),
+              const Text(
+                '请改用「停用」：停药后不再提醒，历史记录会完整保留。',
+                style: TextStyle(fontSize: 12.5, height: 1.5),
+              ),
+            ],
+          ),
+          actions: [
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('知道了，去停用'),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
+    await deleteRecordWithUndo(
+      context,
+      label: '用药记录',
+      detail: _medDetail(med),
+      delete: () => _meds.deleteById(id),
+      restore: _meds.restoreRow,
+      onChanged: () async {
+        await _load();
+        // T6：用药集合变了必须重排提醒，否则会对着已删的药继续提醒。
+        // 撤销也走这里，撤销后提醒要跟着恢复。
+        await ReminderScheduler.syncAll();
+      },
+    );
+  }
+
+  String _medDetail(Map<String, dynamic> med) =>
+      '${med['drug_name']} ${med['dosage']} · ${med['frequency'] ?? ''} · '
+      '${med['start_date']}';
 
   @override
   Widget build(BuildContext context) {
@@ -122,6 +198,9 @@ class _MedicationPageState extends State<MedicationPage> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 100),
           children: [
+            // P1-5：读取失败时顶部显示行内错误条，不再只把异常塞进卡片底部。
+            if (_error != null)
+              IbdInlineError(message: _error!, onRetry: _load),
             // —— 注射 / 生物制剂（来自注射排期）——
             _SectionHeader(
               title: '注射用药',
@@ -164,22 +243,30 @@ class _MedicationPageState extends State<MedicationPage> {
                 child: const Text('服药打卡'),
               ),
             ),
-            if (_currentMeds.isEmpty)
-              const _EmptyHint(text: '可点右下角添加日常用药'),
+            if (_currentMeds.isEmpty) const _EmptyHint(text: '可点右下角添加日常用药'),
             ..._currentMeds.map(
               (m) => _DailyMedCard(
                 med: m,
                 onEdit: () => _openEditor(m),
                 onStop: () => _stop(m),
+                onDelete: () => _delete(m),
               ),
             ),
 
             const SizedBox(height: 20),
 
+            // —— V13-22：用药变更史（七类）+ 用药监测（频率枚举）——
+            const MedicationChangeSection(),
+
+            const SizedBox(height: 20),
+
+            const MonitoringSection(),
+
+            const SizedBox(height: 20),
+
             // —— 历史时间轴 ——
             const _SectionHeader(title: '用药历史', subtitle: '按开始时间'),
-            if (_history.isEmpty)
-              const _EmptyHint(text: '历史记录会出现在这里'),
+            if (_history.isEmpty) const _EmptyHint(text: '历史记录会出现在这里'),
             ..._history.asMap().entries.map((e) {
               final m = e.value;
               final last = e.key == _history.length - 1;
@@ -199,7 +286,9 @@ class _MedicationPageState extends State<MedicationPage> {
                           shape: BoxShape.circle,
                         ),
                         child: Icon(
-                          stopped ? Icons.stop_rounded : Icons.medication_rounded,
+                          stopped
+                              ? Icons.stop_rounded
+                              : Icons.medication_rounded,
                           size: 14,
                           color: stopped
                               ? context.ibd.textSecondary
@@ -238,7 +327,8 @@ class _MedicationPageState extends State<MedicationPage> {
                               color: context.ibd.textSecondary,
                             ),
                           ),
-                          if (m['reason'] != null && '${m['reason']}'.isNotEmpty)
+                          if (m['reason'] != null &&
+                              '${m['reason']}'.isNotEmpty)
                             Text(
                               '${m['reason']}',
                               style: TextStyle(
@@ -250,15 +340,21 @@ class _MedicationPageState extends State<MedicationPage> {
                       ),
                     ),
                   ),
+                  // P2-B：历史里的用药同样可删（已停用的也能删，仍走同一守卫）。
+                  IconButton(
+                    onPressed: () => _delete(m),
+                    icon: const Icon(Icons.delete_outline_rounded, size: 20),
+                    tooltip: '删除这条用药',
+                    color: context.ibd.danger,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(
+                      minWidth: 36,
+                      minHeight: 36,
+                    ),
+                  ),
                 ],
               );
             }),
-            if (_error != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Text(_error!,
-                    style: TextStyle(color: context.ibd.danger)),
-              ),
           ],
         ),
       ),
@@ -359,8 +455,7 @@ class _InjectionCard extends StatelessWidget {
               color: const Color(0xFF8B5CF6).withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(12),
             ),
-            child: const Icon(Icons.vaccines_rounded,
-                color: Color(0xFF8B5CF6)),
+            child: const Icon(Icons.vaccines_rounded, color: Color(0xFF8B5CF6)),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -369,7 +464,8 @@ class _InjectionCard extends StatelessWidget {
               children: [
                 Text(
                   '${row['drug']}',
-                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                  style: const TextStyle(
+                      fontWeight: FontWeight.w700, fontSize: 14),
                 ),
                 Text(
                   '下次/最近计划 ${row['planned_date']}'
@@ -382,8 +478,7 @@ class _InjectionCard extends StatelessWidget {
               ],
             ),
           ),
-          Icon(Icons.chevron_right_rounded,
-              color: context.ibd.textSecondary),
+          Icon(Icons.chevron_right_rounded, color: context.ibd.textSecondary),
         ],
       ),
     );
@@ -395,11 +490,13 @@ class _DailyMedCard extends StatelessWidget {
     required this.med,
     required this.onEdit,
     required this.onStop,
+    required this.onDelete,
   });
 
   final Map<String, dynamic> med;
   final VoidCallback onEdit;
   final VoidCallback onStop;
+  final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -451,8 +548,19 @@ class _DailyMedCard extends StatelessWidget {
               TextButton(onPressed: onEdit, child: const Text('编辑')),
               TextButton(
                 onPressed: onStop,
-                child: Text('停用',
-                    style: TextStyle(color: context.ibd.danger)),
+                child: Text('停用', style: TextStyle(color: context.ibd.danger)),
+              ),
+              // P2-B：删除入口。有下游引用时 `_delete` 会拦截并提示改用停用。
+              IconButton(
+                onPressed: onDelete,
+                icon: const Icon(Icons.delete_outline_rounded, size: 20),
+                tooltip: '删除这条用药',
+                color: context.ibd.danger,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(
+                  minWidth: 36,
+                  minHeight: 36,
+                ),
               ),
             ],
           ),
