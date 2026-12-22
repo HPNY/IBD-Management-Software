@@ -3,7 +3,11 @@ import 'package:provider/provider.dart';
 
 import '../../core/activity/activity_service.dart';
 import '../../core/db/repositories.dart';
+import '../../core/i18n/app_locale.dart';
 import '../../core/identity/local_identity.dart';
+import '../../core/injection/injection_schedule.dart';
+import '../../core/notify/recheck.dart';
+import '../../core/notify/reminder_prefs.dart';
 import '../../core/ui/accessibility.dart';
 import '../../core/ui/cards.dart';
 import '../../core/ui/theme.dart';
@@ -14,6 +18,11 @@ import '../medication/medication_page.dart';
 import '../shell_page.dart';
 import 'activity_detail_page.dart';
 
+/// R14-17 壳层文案查表：可空 Provider 查找，无 Provider 时回落中文
+/// （既有测试只提供 AccessibilityPrefs，不提供 AppLocale）。
+String _t(BuildContext context, String key) =>
+    context.watch<AppLocale?>()?.t(key) ?? AppLocale.zh(key);
+
 /// 首页 Tab：仪表盘 + 快捷入口（不负责底部导航壳）
 class DashboardTab extends StatefulWidget {
   const DashboardTab({
@@ -23,6 +32,7 @@ class DashboardTab extends StatefulWidget {
     this.labRepo,
     this.medRepo,
     this.symptomRepo,
+    this.followups,
   });
 
   /// 跳转到 Shell 底部 Tab，索引见 [ShellTabs]。
@@ -34,6 +44,9 @@ class DashboardTab extends StatefulWidget {
   final MedicationRepository? medRepo;
   final SymptomRepository? symptomRepo;
 
+  /// R14-09：复查提醒列表读取器；默认读本机提醒配置（SharedPreferences）。
+  final Future<List<Map<String, dynamic>>> Function()? followups;
+
   @override
   State<DashboardTab> createState() => _DashboardTabState();
 }
@@ -43,6 +56,10 @@ class _DashboardTabState extends State<DashboardTab> {
   late final _labs = widget.labRepo ?? LabRepository();
   late final _meds = widget.medRepo ?? MedicationRepository();
   late final _symptoms = widget.symptomRepo ?? SymptomRepository();
+
+  /// R14-09：复查提醒读取（测试注入，默认读本机配置）。
+  late final Future<List<Map<String, dynamic>>> Function() _followups =
+      widget.followups ?? ReminderPrefs.loadFollowups;
   List<Map<String, dynamic>> _dueInj = [];
   int _labCount = 0;
   int _medCount = 0;
@@ -53,6 +70,10 @@ class _DashboardTabState extends State<DashboardTab> {
   List<Map<String, dynamic>> _medsNow = [];
   String _countdownLabel = '—';
   bool _countdownWarn = false;
+
+  /// R14-09：复查倒计时（空串 = 没有复查提醒，不显示该行）。
+  String _recheckLabel = '';
+  bool _recheckWarn = false;
 
   /// 本机数据读取失败提示。非空时首页必须显式告知，
   /// 不得把读取失败静默渲染成"0 条记录 / 无待打针"（U1）。
@@ -74,12 +95,9 @@ class _DashboardTabState extends State<DashboardTab> {
       final symptoms = await _symptoms.listAll();
       final today = DateTime.now().toIso8601String().substring(0, 10);
 
-      final sortedDue = [...dueWide]
-        ..sort((a, b) =>
-            '${a['planned_date']}'.compareTo('${b['planned_date']}'));
-      final days = sortedDue.isEmpty
-          ? null
-          : daysUntilInjection('${sortedDue.first['planned_date']}');
+      // V13-20：预约优先；未设预约才回退计划日期。
+      final next = resolveNextInjection(dueWide);
+      final days = next == null ? null : daysUntilInjection(next.date);
       final countdown = days == null
           ? '无待打针'
           : days < 0
@@ -88,9 +106,24 @@ class _DashboardTabState extends State<DashboardTab> {
                   ? '今天该打'
                   : '$days 天';
 
+      // R14-09：复查倒计时读配置失败不影响其余统计（安静降级）。
+      var recheckLabel = '';
+      var recheckWarn = false;
+      try {
+        final followups = await _followups();
+        recheckLabel = recheckHeadline(followups);
+        final next = nearestRecheck(followups);
+        final days = next == null ? null : recheckDays('${next['date']}');
+        recheckWarn = days != null && days <= 3;
+      } catch (_) {
+        recheckLabel = '';
+      }
+
       if (!mounted) return;
       setState(() {
         _dueInj = dueSoon;
+        _recheckLabel = recheckLabel;
+        _recheckWarn = recheckWarn;
         _labCount = labs.length;
         _medCount = meds.length;
         _symptomToday = symptoms.any((s) => '${s['date']}' == today);
@@ -107,15 +140,17 @@ class _DashboardTabState extends State<DashboardTab> {
     }
   }
 
-  String get _greeting {
+  /// R14-17：问候语走壳层文案表；无 Provider 时回落中文。
+  String _greeting(BuildContext context) {
     final h = DateTime.now().hour;
-    if (h < 11) return '早上好';
-    if (h < 18) return '下午好';
-    return '晚上好';
+    if (h < 11) return _t(context, 'greetingMorning');
+    if (h < 18) return _t(context, 'greetingAfternoon');
+    return _t(context, 'greetingEvening');
   }
 
   Future<void> _push(Widget page) async {
-    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
+    await Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => page));
     if (mounted) _loadStats();
   }
 
@@ -124,7 +159,8 @@ class _DashboardTabState extends State<DashboardTab> {
     String label,
   ) {
     final item = latestLabItem(_labRows, nameNorm);
-    final light = item == null ? 'gray' : inflammationLight(item['flag'] as String?);
+    final light =
+        item == null ? 'gray' : inflammationLight(item['flag'] as String?);
     // 状态词与档位都由领域层的灯态推导，页面不再各自映射颜色
     return (
       label: label,
@@ -145,7 +181,7 @@ class _DashboardTabState extends State<DashboardTab> {
           padding: const EdgeInsets.only(bottom: 24),
           children: [
             _Header(
-              greeting: _greeting,
+              greeting: _greeting(context),
               onSettings: () => widget.onOpen(ShellTabs.me),
             ),
             if (!simple) _PrivacyBanner(syncOn: identity.syncOptIn),
@@ -166,6 +202,8 @@ class _DashboardTabState extends State<DashboardTab> {
               ],
               countdown: _countdownLabel,
               countdownWarn: _countdownWarn,
+              recheck: _recheckLabel,
+              recheckWarn: _recheckWarn,
               medSummary: _medsNow.isEmpty
                   ? ''
                   : _medsNow.length <= 2
@@ -179,7 +217,7 @@ class _DashboardTabState extends State<DashboardTab> {
                           '${_medsNow[1]['drugName'] ?? _medsNow[1]['drug_name'] ?? ''} 等 ${_medsNow.length} 项',
               onTap: () => _push(const ActivityDetailPage()),
             ),
-            // 简洁模式：只留「今日待办 + 疾病活动度」两块。
+            // 简洁模式：只留「今日待办 + 疾病活动度」两块，检验双卡在下方单独渲染。
             // 原实现只藏了一条隐私横幅，等于没生效——用户开了简洁模式，
             // 首屏还是一模一样（U8 真机走查发现）。
             if (!simple) ...[
@@ -212,7 +250,8 @@ class _DashboardTabState extends State<DashboardTab> {
                               title: '指标趋势',
                               subtitle: 'CRP / 钙卫蛋白等',
                               color: const Color(0xFF6366F1),
-                              onTap: () => _push(const TrendPage(embedded: false)),
+                              onTap: () =>
+                                  _push(const TrendPage(embedded: false)),
                             ),
                           ),
                         ],
@@ -289,13 +328,58 @@ class _DashboardTabState extends State<DashboardTab> {
                 ),
               ),
             ],
-            // 简洁模式下只剩两块，下方大片空白容易被误认为「页面坏了」。
+            // B1/P0-1：简洁模式下检验仍必须可达。检验是活动度三联灯
+            // （:199-201）的唯一数据来源，藏掉录入与查看会造成
+            // 「卡片能看、数据改不了」的功能闭环断裂。
+            // 两页互不相通（lab_entry_page.dart 无 LabRecordsPage 引用，
+            // lab_records_page.dart:9-14 无新增按钮），所以必须给双卡。
+            if (simple) ...[
+              IbdSectionHeader(_t(context, 'dashboard.simpleLabSection')),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(
+                        child: _ModuleCard(
+                          icon: Icons.biotech_rounded,
+                          title: _t(context, 'dashboard.simpleLabEntry'),
+                          subtitle: '套餐手填 · 报告解析入库',
+                          color: const Color(0xFF0D9488),
+                          onTap: () => _push(const LabEntryPage()),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: _ModuleCard(
+                          icon: Icons.fact_check_outlined,
+                          title: _t(context, 'dashboard.simpleLabRecords'),
+                          subtitle: _t(context, 'dashboard.simpleLabCount')
+                              .replaceAll('{n}', '$_labCount'),
+                          color: const Color(0xFF6366F1),
+                          onTap: () async {
+                            await Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => const LabRecordsPage(),
+                              ),
+                            );
+                            _loadStats();
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+            // 简洁模式下只剩三块，下方大片空白容易被误认为「页面坏了」。
             // 给一句说明 + 出口，比留白更让人安心。
             if (simple)
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
                 child: Text(
-                  '简洁模式已开启 · 只显示今日待办与活动度，可在「我的 → 可用性」关闭',
+                  _t(context, 'simpleModeOnNote'),
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 12,
@@ -443,7 +527,8 @@ class _LoadErrorBanner extends StatelessWidget {
               minimumSize: const Size(56, 44),
               padding: const EdgeInsets.symmetric(horizontal: 12),
             ),
-            child: const Text('重试', style: TextStyle(fontWeight: FontWeight.w700)),
+            child: Text(_t(context, 'retry'),
+                style: const TextStyle(fontWeight: FontWeight.w700)),
           ),
         ],
       ),
@@ -481,9 +566,9 @@ class _TodayCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            '今日管理',
-            style: TextStyle(color: Colors.white, fontSize: 13),
+          Text(
+            _t(context, 'todayCard'),
+            style: const TextStyle(color: Colors.white, fontSize: 13),
           ),
           const SizedBox(height: 8),
           Text(
@@ -583,6 +668,8 @@ class _ActivityCard extends StatelessWidget {
     required this.lights,
     required this.countdown,
     required this.countdownWarn,
+    required this.recheck,
+    required this.recheckWarn,
     required this.medSummary,
     required this.onTap,
   });
@@ -590,6 +677,10 @@ class _ActivityCard extends StatelessWidget {
   final List<({String label, String state, IbdMetricTone tone})> lights;
   final String countdown;
   final bool countdownWarn;
+
+  /// R14-09：复查倒计时文案；空串表示没有复查提醒，整行不渲染。
+  final String recheck;
+  final bool recheckWarn;
   final String medSummary;
   final VoidCallback onTap;
 
@@ -684,6 +775,35 @@ class _ActivityCard extends StatelessWidget {
                     ),
                 ],
               ),
+              if (recheck.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Icon(
+                      Icons.event_repeat_rounded,
+                      size: 16,
+                      color: recheckWarn
+                          ? context.ibd.warning
+                          : context.ibd.brandInk,
+                    ),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        '复查倒计时 $recheck',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800,
+                          color: recheckWarn
+                              ? context.ibd.warning
+                              : context.ibd.textPrimary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ],
           ),
         ),
