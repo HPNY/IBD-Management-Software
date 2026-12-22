@@ -1,6 +1,8 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
+  Logger,
   UnauthorizedException,
 } from "@nestjs/common";
 import { JwtService } from "@nestjs/jwt";
@@ -25,6 +27,8 @@ const IS_PROD =
   (process.env.NODE_ENV ?? "development").toLowerCase() === "production";
 const ACCESS_TTL = process.env.JWT_ACCESS_TTL ?? "15m";
 const REFRESH_TTL_DAYS = Number(process.env.JWT_REFRESH_TTL_DAYS ?? 30);
+
+const logger = new Logger("AuthService");
 
 export interface TokenPair {
   accessToken: string;
@@ -211,6 +215,10 @@ export class AuthService {
   ): Promise<SessionIssueResult> {
     const user = await this.ensureSessionUser(input.appUserId);
     const requirePop = process.env.REQUIRE_POP === "true";
+    // B5（决策 U5）：观察模式。只记录「本应被拒」的请求、不真拒，
+    // 用于量化切 REQUIRE_POP=true 的爆炸半径（哪些客户端还没带 PoP 三元组）。
+    // 切换前必须 REQUIRE_POP_AUDIT 观察满 2 周且计数归零。
+    const auditPop = process.env.REQUIRE_POP_AUDIT === "true";
 
     // H3 持有证明：验签 appUserId|nonce，登记公钥并把指纹写入 JWT。
     let popKeyHash: string | undefined;
@@ -223,6 +231,11 @@ export class AuthService {
       await this.registerDevicePubKey(input.appUserId, input.devicePubKey, popKeyHash);
     } else if (requirePop) {
       throw new UnauthorizedException("device proof-of-possession required");
+    } else if (auditPop) {
+      logger.warn(
+        `REQUIRE_POP_AUDIT: would reject ${scope} session for appUserId=${input.appUserId}` +
+          `${input.deviceId ? ` deviceId=${input.deviceId}` : ""} (PoP not provided)`,
+      );
     }
 
     const accessToken = this.jwt.sign(
@@ -245,7 +258,15 @@ export class AuthService {
     };
   }
 
-  /** 登记/轮换设备公钥（同 appUserId 唯一）。 */
+  /**
+   * 登记/轮换设备公钥（同 appUserId 唯一）。
+   *
+   * B5 / P0-6（决策 U3）：此前是纯 upsert —— 任何人只要知道 appUserId，
+   * 用自己生成的公钥调一次 /auth/parse-session 就能覆盖受害者的公钥，
+   * 之后受害者设备发来的 PoP 全部验签失败（拒绝服务），攻击者反而「合法」。
+   * 现在：同 appUserId 已登记且公钥指纹不同 → 409，必须走换绑流程
+   * （旧私钥签名 / 恢复码，见 docs/IBDers-remediation/B5.md §5 S3 设计）。
+   */
   private async registerDevicePubKey(
     appUserId: string,
     publicKey: string,
@@ -254,12 +275,18 @@ export class AuthService {
     const existing = await this.devicePubKeys.findOne({ where: { appUserId } });
     const now = new Date();
     if (existing) {
+      if (existing.pubKeyHash !== pubKeyHash) {
+        throw new ConflictException(
+          "device key already registered for this appUserId; re-bind from the old device",
+        );
+      }
       await this.devicePubKeys.save({
         ...existing,
         publicKey,
         pubKeyHash,
         lastSeenAt: now,
       });
+      return;
     } else {
       await this.devicePubKeys.save(
         this.devicePubKeys.create({

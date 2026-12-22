@@ -3,17 +3,19 @@
 from __future__ import annotations
 
 import asyncio
+import hmac
+import importlib.util
 import logging
 import os
 from contextlib import asynccontextmanager
 from typing import Any
 from urllib.parse import urlparse
 
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import FastAPI, File, Header, HTTPException, UploadFile
 from pydantic import BaseModel
 
 from .ai_engine import ai_parse
-from .pdf import extract_text_or_images
+from .pdf import PdfEngineUnavailable, extract_text_or_images
 from .skill_engine import load_skill, skill_parse
 
 logger = logging.getLogger("parse-worker")
@@ -23,6 +25,33 @@ logging.basicConfig(
 )
 
 QUEUE_NAME = os.getenv("PARSE_QUEUE", "parse")
+WORKER_TOKEN_HEADER = "X-Parse-Worker-Token"
+_PLACEHOLDER_TOKENS = {"dev-parse-worker", "change-me", "changeme", "test-token"}
+
+
+def _load_worker_token() -> str:
+    """读取并校验 PARSE_WORKER_TOKEN（B5 / P2-9，决策 U9）。
+
+    缺失或仍是占位值时直接拒绝启动，不做「静默放行」——
+    否则任何能访问 8081 的人都能触发解析任务，消耗队列与 LLM 额度。
+    """
+    token = (os.getenv("PARSE_WORKER_TOKEN") or "").strip()
+    if not token:
+        raise RuntimeError(
+            "PARSE_WORKER_TOKEN is required. Set a strong random value "
+            "(e.g. `openssl rand -hex 32`) and send it as the "
+            f"{WORKER_TOKEN_HEADER} header when calling /parse."
+        )
+    if token.lower() in _PLACEHOLDER_TOKENS or "change-me" in token.lower():
+        raise RuntimeError("PARSE_WORKER_TOKEN must not be a placeholder value")
+    return token
+
+
+def _assert_worker_token(provided: str) -> None:
+    """定长比较（hmac.compare_digest），避免时序侧信道。"""
+    expected = _load_worker_token()
+    if not hmac.compare_digest((provided or "").encode(), expected.encode()):
+        raise HTTPException(status_code=401, detail="invalid worker token")
 
 
 class ParseResult(BaseModel):
@@ -31,9 +60,17 @@ class ParseResult(BaseModel):
     items: list[dict[str, Any]] = []
     skill_version: str | None = None
     engine_detail: str | None = None
+    error: str | None = None
 
 
 def redis_connection_options() -> dict[str, Any]:
+    """REDIS_URL -> redis 客户端连接参数（B5 / P2-9，决策 U10）。
+
+    此前只取 host/port/password，丢弃了 scheme 与路径：
+    - `rediss://` 被当成明文连（TLS 静默失效）；
+    - `/3` 这类 db 编号被忽略（worker 与 api 可能落在不同 db）。
+    现在补上 ssl / db / username 透传。
+    """
     redis_url = os.getenv("REDIS_URL", "redis://127.0.0.1:6379")
     parsed = urlparse(redis_url)
     opts: dict[str, Any] = {
@@ -42,6 +79,17 @@ def redis_connection_options() -> dict[str, Any]:
     }
     if parsed.password:
         opts["password"] = parsed.password
+    # Redis 6+ ACL：用户名非 default 时需一并透传
+    if parsed.username and parsed.username not in ("", "default"):
+        opts["username"] = parsed.username
+    db_segment = (parsed.path or "").lstrip("/")
+    if db_segment:
+        try:
+            opts["db"] = int(db_segment)
+        except ValueError:
+            logger.warning("REDIS_URL db segment is not a number: %r", parsed.path)
+    if parsed.scheme == "rediss":
+        opts["ssl"] = True
     return opts
 
 
@@ -165,14 +213,20 @@ async def process_bullmq_job(job, *args: Any) -> dict[str, Any]:
             except UnicodeDecodeError:
                 pass
 
-    result = run_pipeline(
-        raw_pdf=raw,
-        text=text,
-        hospital=data.get("hospitalHint") or "",
-        report_type=data.get("reportType") or "",
-        skill=data.get("skill"),
-    )
-    payload = result.model_dump()
+    try:
+        payload = run_pipeline(
+            raw_pdf=raw,
+            text=text,
+            hospital=data.get("hospitalHint") or "",
+            report_type=data.get("reportType") or "",
+            skill=data.get("skill"),
+        ).model_dump()
+    except PdfEngineUnavailable as exc:
+        # P2-8：引擎缺失是明确失败，不能静默降级成「解析出空文本」。
+        payload = ParseResult(
+            engine="error",
+            error=f"{exc.code}: {exc}",
+        ).model_dump()
     logger.info(
         "job %s engine=%s items=%d",
         data.get("jobId") or job.id,
@@ -209,6 +263,8 @@ async def run_bullmq_worker() -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # U9：token 缺失即拒绝启动（在开始接收请求前失败，不进入服务态）。
+    _load_worker_token()
     task: asyncio.Task | None = None
     if os.getenv("REDIS_URL"):
         task = asyncio.create_task(run_bullmq_worker())
@@ -239,6 +295,7 @@ def health() -> dict[str, Any]:
         "redis_configured": str(bool(os.getenv("REDIS_URL"))).lower(),
         "llm_configured": str(bool(llm["base"] and llm["key_set"])).lower(),
         "llm_model": llm["model"],
+        "pymupdf": importlib.util.find_spec("fitz") is not None,
     }
 
 
@@ -247,19 +304,29 @@ async def parse_pdf(
     file: UploadFile = File(...),
     hospital: str = "",
     report_type: str = "",
+    x_parse_worker_token: str = Header(default="", alias=WORKER_TOKEN_HEADER),
 ) -> ParseResult:
+    # B5 / P2-9：该端点此前完全无鉴权，任何来源都能提交 20MB 文件并触发 LLM 调用。
+    _assert_worker_token(x_parse_worker_token)
     # H7 加固：限制上传大小 + 校验 PDF 魔数，拒绝非 PDF 与超大文件。
     raw = await file.read(20 * 1024 * 1024 + 1)
     if len(raw) > 20 * 1024 * 1024:
         raise HTTPException(status_code=413, detail="file too large (>20MB)")
     if not raw.startswith(b"%PDF"):
         raise HTTPException(status_code=415, detail="not a PDF")
-    return run_pipeline(
-        raw_pdf=raw,
-        text=None,
-        hospital=hospital,
-        report_type=report_type,
-    )
+    try:
+        return run_pipeline(
+            raw_pdf=raw,
+            text=None,
+            hospital=hospital,
+            report_type=report_type,
+        )
+    except PdfEngineUnavailable as exc:
+        # 引擎未就绪 → 503（依赖不可用），与请求本身的 4xx 区分。
+        raise HTTPException(
+            status_code=503,
+            detail={"code": exc.code, "message": str(exc)},
+        ) from exc
 
 
 def main() -> None:

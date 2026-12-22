@@ -17,9 +17,11 @@ services:
 
   redis:
     image: redis:7-alpine
+    # B5 / P2-9（决策 U10）：不再向宿主发布 6379。
+    # 队列里的解析任务含患者文件名，同机任何进程都不该能直连这只 Redis；
+    # 容器间走 compose 网络（redis:6379）。本地调试用：
+    #   docker compose exec redis redis-cli -a "$REDIS_PASSWORD"
     command: redis-server --requirepass ${REDIS_PASSWORD:-ibd-redis-change-me}
-    ports:
-      - "127.0.0.1:6379:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
@@ -50,6 +52,9 @@ services:
     environment:
       DATABASE_URL: postgres://${POSTGRES_USER:-ibd}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-ibd}
       REDIS_URL: redis://:${REDIS_PASSWORD:-ibd-redis-change-me}@redis:6379
+      # B5 / P1-15（决策 U10）：env-guard 在生产强制校验 REDIS_PASSWORD，
+      # 因此必须把该变量透传进容器（此前只嵌在 REDIS_URL 里，容器内读不到）。
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
       PORT: "3000"
       NODE_ENV: ${NODE_ENV:?set NODE_ENV explicitly (development|production)}
       RUN_MIGRATIONS: ${RUN_MIGRATIONS:-true}
@@ -66,6 +71,10 @@ services:
       S3_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:?set MINIO_ROOT_PASSWORD}
       S3_FORCE_PATH_STYLE: "true"
       S3_REGION: ${S3_REGION:-us-east-1}
+      # B4 / P0-5：解析原件兜底清理（终态 job 超期未删原件时兜底删除）
+      PARSE_SOURCE_SWEEP_ENABLED: ${PARSE_SOURCE_SWEEP_ENABLED:-true}
+      PARSE_SOURCE_SWEEP_INTERVAL_MS: ${PARSE_SOURCE_SWEEP_INTERVAL_MS:-3600000}
+      PARSE_SOURCE_RETENTION_HOURS: ${PARSE_SOURCE_RETENTION_HOURS:-24}
     ports:
       - "3000:3000"
     volumes:
@@ -82,6 +91,8 @@ services:
       dockerfile: services/parse-worker/Dockerfile
     environment:
       REDIS_URL: redis://:${REDIS_PASSWORD:-ibd-redis-change-me}@redis:6379
+      # B5 / P2-9（决策 U9）：worker 缺 token 会拒绝启动，这里给出明确的 compose 级报错。
+      PARSE_WORKER_TOKEN: ${PARSE_WORKER_TOKEN:?set PARSE_WORKER_TOKEN in .env}
       STORAGE_DRIVER: ${STORAGE_DRIVER:-local}
       STORAGE_LOCAL_DIR: /data/uploads
       S3_ENDPOINT: http://minio:9000

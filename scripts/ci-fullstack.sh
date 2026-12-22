@@ -16,6 +16,9 @@ export NODE_ENV="${NODE_ENV:-development}"
 export ENABLE_DEV_SMS_LOGIN="${ENABLE_DEV_SMS_LOGIN:-true}"  # H2: e2e needs dev SMS login
 export PORT="${PORT:-3000}"
 export PARSE_WORKER_PORT="${PARSE_WORKER_PORT:-8081}"
+# B5 / P2-9（决策 U9）：worker 缺 PARSE_WORKER_TOKEN 会拒绝启动（exit 3）。
+# 本地脚本直启 worker 进程，不经 docker compose，因此必须在此显式导出。
+export PARSE_WORKER_TOKEN="${PARSE_WORKER_TOKEN:-ci-parse-worker-token}"
 export IBD_API_BASE="${IBD_API_BASE:-http://127.0.0.1:3000}"
 
 mkdir -p "$STORAGE_LOCAL_DIR"
