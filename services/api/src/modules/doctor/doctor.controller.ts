@@ -1,8 +1,6 @@
 import {
-  BadRequestException,
   Body,
   Controller,
-  ForbiddenException,
   Get,
   Headers,
   Param,
@@ -18,11 +16,7 @@ import { Public } from "../../auth/public.decorator";
 import { RequireScope } from "../../auth/scope.guard";
 import { clientIp, grantLimiter, loginLimiter } from "../../common/rate-limit";
 import type { JwtUser } from "../../auth/types";
-import {
-  DoctorAuthService,
-  DoctorGrantService,
-  DoctorJwt,
-} from "./doctor.service";
+import { DoctorAuthService, DoctorGrantService, DoctorJwt } from "./doctor.service";
 
 @ApiTags("doctor")
 @Controller("doctor")
@@ -74,9 +68,7 @@ export class DoctorController {
   @Get("me")
   async me(@Req() req: { user?: DoctorJwt & JwtUser }) {
     const d = await this.auth.me(
-      (req.user as { doctorId?: string })?.doctorId ??
-        req.user?.userId ??
-        "",
+      (req.user as { doctorId?: string })?.doctorId ?? req.user?.userId ?? "",
     );
     if (!d) return null;
     // 不回传 passwordHash
