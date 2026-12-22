@@ -13,14 +13,21 @@ import '../../core/identity/local_identity.dart';
 import '../../core/notify/reminder_prefs.dart';
 import '../../core/notify/reminder_scheduler.dart';
 import '../../core/push/push_bootstrap.dart';
+import '../../core/parse/parse_review.dart';
 import '../../core/push/push_service.dart';
 import '../../core/skill/local_skill_store.dart';
 import '../../core/diagnostics/diagnostics_prefs.dart';
 import '../../core/i18n/app_locale.dart';
 import '../../core/ui/accessibility.dart';
 import '../../core/ui/cards.dart';
+import '../../core/ui/state_views.dart';
 import '../../core/ui/theme.dart';
 import '../auth/login_page.dart';
+import '../parse/parse_review_page.dart';
+import '../parse/processed_pdf_page.dart';
+import 'data_check_page.dart';
+import 'followup_page.dart';
+import '../../core/parse/processed_pdf.dart';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({
@@ -47,6 +54,11 @@ class _SettingsPageState extends State<SettingsPage> {
 
   /// T3：本地 Skill 缓存计数（清理后重建以刷新）
   Future<int> _skillCountF = LocalSkillStore.count();
+
+  /// V13-15：解析待核对队列的待核对条数（进入页面返回后刷新）
+  Future<int> _reviewPendingF = ParseReviewQueueRepository().countPending();
+  // V13-16：已处理 PDF 清单条数（删原件后仍可查处理痕迹）。
+  Future<int> _processedCountF = ProcessedPdfRepository().count();
 
   /// T4：注射提醒提前量配置（默认 {3} 兼容旧行为）
   Set<int> _injLeads = ReminderPrefs.defaultInjectionLeads;
@@ -116,7 +128,7 @@ class _SettingsPageState extends State<SettingsPage> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setLocal) => AlertDialog(
-          title: const Text('注射提醒提前量'),
+          title: Text(_t('settings.injectionLeadTitle')),
           content: Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -124,7 +136,11 @@ class _SettingsPageState extends State<SettingsPage> {
               for (final d
                   in ReminderPrefs.allowedInjectionLeads.toList()..sort())
                 FilterChip(
-                  label: Text(d == 0 ? '当天' : '提前 $d 天'),
+                  label: Text(
+                    d == 0
+                        ? _t('settings.leadSameDay')
+                        : _tf('settings.leadDaysBefore', args: {'n': '$d'}),
+                  ),
                   selected: temp.contains(d),
                   onSelected: (sel) => setLocal(() {
                     if (sel) {
@@ -139,11 +155,11 @@ class _SettingsPageState extends State<SettingsPage> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('取消'),
+              child: Text(_t('cancel')),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('保存'),
+              child: Text(_t('save')),
             ),
           ],
         ),
@@ -157,7 +173,8 @@ class _SettingsPageState extends State<SettingsPage> {
     if (!mounted) return;
     setState(() {
       _injLeads = saved;
-      _message = '注射提醒已按「${formatInjectionLeads(saved)}」重排';
+      _message = _tf('settings.msgInjectionRescheduled',
+          args: {'a': formatInjectionLeads(saved)});
     });
   }
 
@@ -167,7 +184,9 @@ class _SettingsPageState extends State<SettingsPage> {
     if (!mounted) return;
     setState(() {
       _medReminders = v;
-      _message = v ? '用药提醒已开启（每日 $_medHour:00，通用文案）' : '用药提醒已关闭';
+      _message = v
+          ? _tf('settings.msgMedicationOn', args: {'h': '$_medHour'})
+          : _t('settings.msgMedicationOff');
     });
   }
 
@@ -177,7 +196,7 @@ class _SettingsPageState extends State<SettingsPage> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setLocal) => AlertDialog(
-          title: const Text('用药提醒时刻'),
+          title: Text(_t('settings.medicationTime')),
           content: Slider(
             value: temp.toDouble(),
             min: 0,
@@ -189,11 +208,11 @@ class _SettingsPageState extends State<SettingsPage> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('取消'),
+              child: Text(_t('cancel')),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('保存'),
+              child: Text(_t('save')),
             ),
           ],
         ),
@@ -205,8 +224,19 @@ class _SettingsPageState extends State<SettingsPage> {
     if (!mounted) return;
     setState(() {
       _medHour = temp;
-      _message = '用药提醒时刻已改为 $temp:00';
+      _message =
+          _tf('settings.msgMedicationTimeChanged', args: {'t': '$temp'});
     });
+  }
+
+  /// R14-09：进入复查提醒页（项目列表 + 倒计时），返回后刷新本地配置。
+  Future<void> _openFollowups() async {
+    await Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => const FollowupPage()));
+    if (!mounted) return;
+    final rows = await ReminderPrefs.loadFollowups();
+    if (!mounted) return;
+    setState(() => _followups = rows);
   }
 
   Future<void> _addFollowup() async {
@@ -220,14 +250,19 @@ class _SettingsPageState extends State<SettingsPage> {
     final date = picked.toIso8601String().substring(0, 10);
     final next = [
       ..._followups,
-      {'id': 'fup-${DateTime.now().microsecondsSinceEpoch}', 'date': date, 'hour': 9},
+      {
+        'id': 'fup-${DateTime.now().microsecondsSinceEpoch}',
+        'date': date,
+        'hour': 9
+      },
     ];
     await ReminderPrefs.saveFollowups(next);
     await ReminderScheduler.syncAll();
     if (!mounted) return;
     setState(() {
       _followups = next;
-      _message = '已添加复查提醒（$date 09:00）；复查项目请遵医嘱';
+      _message =
+          _tf('settings.msgFollowupAdded', args: {'d': date});
     });
   }
 
@@ -243,19 +278,16 @@ class _SettingsPageState extends State<SettingsPage> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('清理本地 Skill 缓存？'),
-        content: const Text(
-          '将删除本机保存的解析模板缓存（不含检验数据）。\n'
-          '下次解析会走云端，确认后可重新生成。',
-        ),
+        title: Text(_t('settings.clearCacheTitle')),
+        content: Text(_t('settings.clearCacheBody')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('取消'),
+            child: Text(_t('cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('清理'),
+            child: Text(_t('settings.clearAction')),
           ),
         ],
       ),
@@ -265,7 +297,7 @@ class _SettingsPageState extends State<SettingsPage> {
     if (!mounted) return;
     setState(() {
       _skillCountF = LocalSkillStore.count();
-      _message = '本地 Skill 缓存已清理';
+      _message = _t('settings.msgCacheCleared');
     });
   }
 
@@ -284,35 +316,39 @@ class _SettingsPageState extends State<SettingsPage> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('设置备份口令'),
+        title: Text(_t('settings.setPassphrase')),
         content: TextField(
           controller: ctrl,
           obscureText: true,
-          decoration: const InputDecoration(
-            labelText: '口令（仅本机保存，用于加密云备份）',
+          decoration: InputDecoration(
+            labelText: _t('settings.passphraseHint'),
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('取消')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('确定')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(_t('cancel'))),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(_t('settings.ok'))),
         ],
       ),
     );
     if (ok != true || ctrl.text.trim().isEmpty) return;
     await _backup.savePassphrase(ctrl.text.trim());
     await identity.setSyncOptIn(true);
-    if (mounted) setState(() => _message = '已开启密文备份');
+    if (mounted) setState(() => _message = _t('settings.msgBackupEnabled'));
   }
 
   Future<void> _pushCipher() async {
     final identity = context.read<LocalIdentity>();
     if (!identity.syncOptIn) {
-      setState(() => _message = '请先开启云同步并设置口令');
+      setState(() => _message = _t('settings.msgNeedSyncFirst'));
       return;
     }
     final pass = await _backup.loadPassphrase();
     if (pass == null) {
-      setState(() => _message = '缺少备份口令');
+      setState(() => _message = _t('settings.msgMissingPassphrase'));
       return;
     }
     setState(() {
@@ -333,9 +369,10 @@ class _SettingsPageState extends State<SettingsPage> {
         clientUpdatedAt: DateTime.now().toIso8601String(),
         version: DateTime.now().millisecondsSinceEpoch,
       );
-      setState(() => _message = '密文快照已上传（含 MAC）');
+      setState(() => _message = _t('settings.msgSnapshotUploaded'));
     } catch (e) {
-      setState(() => _message = '上传失败：$e');
+      setState(() => _message =
+          _tf('settings.msgUploadFailed', args: {'e': ibdErrorMessage(e)}));
     } finally {
       setState(() => _busy = false);
     }
@@ -345,7 +382,7 @@ class _SettingsPageState extends State<SettingsPage> {
     final identity = context.read<LocalIdentity>();
     final pass = await _backup.loadPassphrase();
     if (pass == null) {
-      setState(() => _message = '请先设置备份口令');
+      setState(() => _message = _t('settings.msgNeedPassphrase'));
       return;
     }
     if (!mounted) return;
@@ -354,30 +391,31 @@ class _SettingsPageState extends State<SettingsPage> {
     final sourceId = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('从云端恢复（换机）'),
+        title: Text(_t('settings.restoreFromCloud')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              '填写备份时那台设备的「应用标识」。同一台设备直接确定即可。',
-              style: TextStyle(fontSize: 13),
+            Text(
+              _t('settings.restoreDeviceIdHint'),
+              style: const TextStyle(fontSize: 13),
             ),
             const SizedBox(height: 12),
             TextField(
               controller: idCtrl,
-              decoration: const InputDecoration(labelText: '原设备应用标识'),
+              decoration:
+                  InputDecoration(labelText: _t('settings.deviceIdLabel')),
             ),
           ],
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('取消'),
+            child: Text(_t('cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, idCtrl.text.trim()),
-            child: const Text('查询快照'),
+            child: Text(_t('settings.querySnapshot')),
           ),
         ],
       ),
@@ -394,32 +432,33 @@ class _SettingsPageState extends State<SettingsPage> {
         appUserId: sourceId,
       );
       if (list.isEmpty) {
-        setState(() => _message = '该标识下暂无云端快照');
+        setState(() => _message = _t('settings.msgNoSnapshot'));
         return;
       }
       final snap = Map<String, dynamic>.from(
         list.firstWhere(
-              (e) => (e as Map)['dataType'] == 'full',
-              orElse: () => list.first,
-            ) as Map,
+          (e) => (e as Map)['dataType'] == 'full',
+          orElse: () => list.first,
+        ) as Map,
       );
-      final at = '${snap['clientUpdatedAt'] ?? snap['updatedAt'] ?? '未知时间'}';
+      final at =
+          '${snap['clientUpdatedAt'] ?? snap['updatedAt'] ?? _t('settings.unknownTime')}';
       if (!mounted) return;
       final ok = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('确认恢复？'),
+          title: Text(_t('settings.confirmRestore')),
           content: Text(
-            '快照时间：$at\n恢复会按记录去重追加，不会清空现有数据。',
+            _tf('settings.restoreConfirmBody', args: {'t': at}),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('取消'),
+              child: Text(_t('cancel')),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('恢复'),
+              child: Text(_t('settings.restoreAction')),
             ),
           ],
         ),
@@ -433,9 +472,11 @@ class _SettingsPageState extends State<SettingsPage> {
         salt: snap['kdfSalt'] as String?,
         sourceAppUserId: sourceId,
       );
-      setState(() => _message = '已从云端恢复 $n 条记录（重复项已跳过）');
+      setState(() => _message =
+          _tf('settings.msgRestored', args: {'n': '$n'}));
     } catch (e) {
-      setState(() => _message = '恢复失败：$e');
+      setState(() => _message =
+          _tf('settings.msgRestoreFailed', args: {'e': ibdErrorMessage(e)}));
     } finally {
       setState(() => _busy = false);
     }
@@ -445,10 +486,12 @@ class _SettingsPageState extends State<SettingsPage> {
     setState(() => _busy = true);
     try {
       final path = await _backup.exportToFile();
-      await Share.shareXFiles([XFile(path)], text: 'IBDers 本地备份');
-      setState(() => _message = '已导出 $path');
+      await Share.shareXFiles([XFile(path)], text: _t('settings.shareText'));
+      setState(() =>
+          _message = _tf('settings.msgExported', args: {'p': path}));
     } catch (e) {
-      setState(() => _message = '导出失败：$e');
+      setState(() => _message =
+          _tf('settings.msgExportFailed', args: {'e': ibdErrorMessage(e)}));
     } finally {
       setState(() => _busy = false);
     }
@@ -465,9 +508,10 @@ class _SettingsPageState extends State<SettingsPage> {
     setState(() => _busy = true);
     try {
       await _backup.importFromJsonString(utf8.decode(bytes));
-      setState(() => _message = '导入完成');
+      setState(() => _message = _t('settings.msgImportDone'));
     } catch (e) {
-      setState(() => _message = '导入失败：$e');
+      setState(() => _message =
+          _tf('settings.msgImportFailed', args: {'e': ibdErrorMessage(e)}));
     } finally {
       setState(() => _busy = false);
     }
@@ -483,13 +527,11 @@ class _SettingsPageState extends State<SettingsPage> {
     setState(() {
       _busy = false;
       if (!ok) {
-        _message = _push.lastError ?? '操作失败';
+        _message = _push.lastError ?? _t('settings.operationFailed');
       } else if (_push.lastError != null) {
         _message = _push.lastError;
       } else {
-        _message = v
-            ? '系统推送已开启（远程 opt-in，仅通用提醒）'
-            : '系统推送已关闭并注销设备令牌';
+        _message = v ? _t('settings.msgPushOn') : _t('settings.msgPushOff');
       }
     });
   }
@@ -498,19 +540,16 @@ class _SettingsPageState extends State<SettingsPage> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('注销推送设备？'),
-        content: const Text(
-          '将从服务端删除本机推送令牌（只绑 app_user_uuid，与登录无关）。\n'
-          '本地提醒不受影响；可随时重新开启。',
-        ),
+        title: Text(_t('settings.revokePushTitle')),
+        content: Text(_t('settings.revokePushBody')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('取消'),
+            child: Text(_t('cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('注销'),
+            child: Text(_t('settings.revokeAction')),
           ),
         ],
       ),
@@ -525,11 +564,11 @@ class _SettingsPageState extends State<SettingsPage> {
     setState(() {
       _busy = false;
       if (!done) {
-        _message = _push.lastError ?? '注销失败';
+        _message = _push.lastError ?? _t('settings.msgRevokeFailed');
       } else if (_push.lastError != null) {
         _message = _push.lastError;
       } else {
-        _message = '设备令牌已注销';
+        _message = _t('settings.msgTokenRevoked');
       }
     });
   }
@@ -543,7 +582,8 @@ class _SettingsPageState extends State<SettingsPage> {
       final msg = await _push.testRemotePing();
       setState(() => _message = msg);
     } catch (e) {
-      setState(() => _message = '测试失败：$e');
+      setState(() => _message =
+          _tf('settings.msgTestFailed', args: {'e': ibdErrorMessage(e)}));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -553,7 +593,7 @@ class _SettingsPageState extends State<SettingsPage> {
     final identity = context.read<LocalIdentity>();
     final pass = await _backup.loadPassphrase();
     if (pass == null) {
-      setState(() => _message = '缺少备份口令，无法证明身份');
+      setState(() => _message = _t('settings.msgNeedPassphraseProof'));
       return;
     }
     setState(() => _busy = true);
@@ -564,22 +604,42 @@ class _SettingsPageState extends State<SettingsPage> {
         appUserId: identity.uuid,
       );
       await identity.setSyncOptIn(false);
-      setState(() => _message = '云端副本已删除，同步已关闭');
+      setState(() => _message = _t('settings.msgCloudCopyDeleted'));
     } catch (e) {
-      setState(() => _message = '删除失败：$e');
+      setState(() => _message =
+          _tf('settings.msgDeleteFailed', args: {'e': ibdErrorMessage(e)}));
     } finally {
       setState(() => _busy = false);
     }
   }
 
+  /// P1-6：事件回调里的文案查表。
+  ///
+  /// build 内已有一份基于 watch 的局部 t()，回调拿不到它；这里统一走顶层
+  /// settingsText()，语义与局部 t() 一致（无 AppLocale 时回落中文）。
+  String _t(String key) => settingsText(context, key);
+
+  /// 带插值的查表：把文案里的 {name} 换成实参。
+  String _tf(String key, {Map<String, String> args = const {}}) {
+    var text = settingsText(context, key);
+    args.forEach((k, v) {
+      text = text.replaceAll('{$k}', v);
+    });
+    return text;
+  }
+
   @override
   Widget build(BuildContext context) {
     final identity = context.watch<LocalIdentity>();
+    // R14-17：可空查找——既有测试可能不提供 AppLocale / AccessibilityPrefs。
+    final locale = context.watch<AppLocale?>();
+    final simple = context.watch<AccessibilityPrefs?>()?.simpleMode ?? false;
+    String t(String key) => locale?.t(key) ?? AppLocale.zh(key);
     return Scaffold(
       backgroundColor: context.ibd.bg,
       appBar: AppBar(
         automaticallyImplyLeading: !widget.embedded,
-        title: Text(widget.embedded ? '我的' : '隐私与备份'),
+        title: Text(widget.embedded ? t('meTitle') : t('privacyBackup')),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
@@ -599,16 +659,18 @@ class _SettingsPageState extends State<SettingsPage> {
                   const CircleAvatar(
                     radius: 28,
                     backgroundColor: Colors.white24,
-                    child: Icon(Icons.person_rounded, color: Colors.white, size: 28),
+                    child: Icon(Icons.person_rounded,
+                        color: Colors.white, size: 28),
                   ),
                   const SizedBox(width: 14),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
-                          '本机身份',
-                          style: TextStyle(color: Colors.white70, fontSize: 13),
+                        Text(
+                          t('settings.localIdentity'),
+                          style: const TextStyle(
+                              color: Colors.white70, fontSize: 13),
                         ),
                         const SizedBox(height: 4),
                         Text(
@@ -621,8 +683,11 @@ class _SettingsPageState extends State<SettingsPage> {
                           ),
                         ),
                         Text(
-                          identity.syncOptIn ? '密文备份已开启' : '仅本机 · 未备份',
-                          style: const TextStyle(color: Colors.white70, fontSize: 12),
+                          identity.syncOptIn
+                              ? t('settings.backupOn')
+                              : t('settings.backupLocalOnly'),
+                          style: const TextStyle(
+                              color: Colors.white70, fontSize: 12),
                         ),
                       ],
                     ),
@@ -630,41 +695,121 @@ class _SettingsPageState extends State<SettingsPage> {
                 ],
               ),
             ),
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.psychology_alt_rounded),
-              title: const Text('AI 解析（可选）'),
-              subtitle: const Text(
-                '未配置 LLM_API_KEY 时走 Skill；否则 Skill 未命中走 LLM',
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  FutureBuilder<int>(
-                    future: _skillCountF,
-                    builder: (c, snap) => Text(
-                      'Skill ${snap.data ?? 0}',
-                      style: const TextStyle(fontSize: 12),
+          // R14-17 简洁模式：解析工具是低频能力，整组隐藏（含组内间距）。
+          if (!simple) ...[
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.psychology_alt_rounded),
+                title: Text(t('settings.aiParseGroup')),
+                subtitle: Text(
+                  t('settings.aiParseDesc'),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    FutureBuilder<int>(
+                      future: _skillCountF,
+                      builder: (c, snap) => Text(
+                        'Skill ${snap.data ?? 0}',
+                        style: const TextStyle(fontSize: 12),
+                      ),
                     ),
-                  ),
-                  IconButton(
-                    tooltip: '清理本地 Skill 缓存',
-                    icon: const Icon(Icons.delete_sweep_outlined, size: 20),
-                    onPressed: _clearSkillCache,
-                  ),
-                ],
+                    IconButton(
+                      tooltip: t('settings.clearCacheTooltip'),
+                      icon: const Icon(Icons.delete_sweep_outlined, size: 20),
+                      onPressed: _clearSkillCache,
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: 8),
+            const SizedBox(height: 8),
+            // V13-15：解析失败/未解析出指标的入口，人工补齐后移出待核对。
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.fact_check_outlined),
+                title: Text(t('settings.parseQueueTitle')),
+                subtitle: FutureBuilder<int>(
+                  future: _reviewPendingF,
+                  builder: (c, snap) => Text(
+                    t('settings.parseQueueDesc')
+                        .replaceAll('{n}', '${snap.data ?? 0}'),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () async {
+                  await Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const ParseReviewPage(),
+                    ),
+                  );
+                  if (!mounted) return;
+                  setState(() {
+                    _reviewPendingF =
+                        ParseReviewQueueRepository().countPending();
+                  });
+                },
+              ),
+            ),
+            const SizedBox(height: 8),
+            // V13-16：已处理 PDF 清单——删原件不删痕迹，可查「处理过没有」。
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.inventory_2_outlined),
+                title: Text(t('settings.processedPdfTitle')),
+                subtitle: FutureBuilder<int>(
+                  future: _processedCountF,
+                  builder: (c, snap) => Text(
+                    t('settings.processedPdfDesc')
+                        .replaceAll('{n}', '${snap.data ?? 0}'),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () async {
+                  await Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const ProcessedPdfPage(),
+                    ),
+                  );
+                  if (!mounted) return;
+                  setState(() {
+                    _processedCountF = ProcessedPdfRepository().count();
+                  });
+                },
+              ),
+            ),
+            const SizedBox(height: 8),
+            // V13-41：数据体检——11 项完整性自检（三态 + 修复入口，只读不改数据）。
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.health_and_safety_outlined),
+                title: Text(t('settings.dataCheckupTitle')),
+                subtitle: Text(
+                  t('settings.dataCheckupDesc'),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const DataCheckPage()),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
           Card(
             child: ListTile(
               leading: const Icon(Icons.notifications_active_rounded),
-              title: const Text('注射提醒（本地）'),
+              title: Text(t('settings.injectionGroup')),
               subtitle: Text(
-                '本地通知（${formatInjectionLeads(_injLeads)}）；关网可用，不依赖推送',
+                t('settings.injectionGroupDesc')
+                    .replaceAll('{a}', formatInjectionLeads(_injLeads)),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),
@@ -672,14 +817,15 @@ class _SettingsPageState extends State<SettingsPage> {
               onTap: _editInjectionLeads,
             ),
           ),
-          // T6：用药提醒（每日重复，默认关；通用文案不含药名）
+          // T6 用药提醒 + R14-10：按每条在用药物的给药频次生成（默认关；通用文案不含药名）
           Card(
             child: SwitchListTile(
               secondary: const Icon(Icons.medication_liquid_outlined),
-              title: const Text('用药提醒（每日）'),
+              title: Text(t('settings.medicationGroup')),
               subtitle: Text(
-                '在用药物每日 $_medHour:00 提醒；通知不含药名/剂量',
-                maxLines: 2,
+                t('settings.medicationGroupDesc')
+                    .replaceAll('{h}', '$_medHour'),
+                maxLines: 3,
                 overflow: TextOverflow.ellipsis,
               ),
               value: _medReminders,
@@ -688,7 +834,7 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
           ListTile(
             dense: true,
-            title: const Text('用药提醒时刻'),
+            title: Text(t('settings.medicationTime')),
             trailing: Text('$_medHour:00'),
             onTap: _pickMedicationHour,
           ),
@@ -698,17 +844,19 @@ class _SettingsPageState extends State<SettingsPage> {
               children: [
                 ListTile(
                   leading: const Icon(Icons.event_repeat_outlined),
-                  title: const Text('复查提醒（自定义）'),
+                  title: Text(t('settings.followupGroup')),
+                  subtitle: Text(t('settings.followupGroupDesc')),
                   trailing: TextButton(
                     onPressed: _addFollowup,
-                    child: const Text('添加'),
+                    child: Text(t('add')),
                   ),
+                  onTap: _openFollowups,
                 ),
                 if (_followups.isEmpty)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                     child: Text(
-                      '暂无复查提醒；复查项目与频率请遵医嘱',
+                      t('settings.followupEmpty'),
                       style: TextStyle(
                           fontSize: 12, color: context.ibd.textSecondary),
                     ),
@@ -729,55 +877,75 @@ class _SettingsPageState extends State<SettingsPage> {
             ),
           ),
           const SizedBox(height: 16),
-          const IbdSectionHeader(
-            '诊断（崩溃/性能）',
-            padding: EdgeInsets.only(top: 4, bottom: 10),
-          ),
-          Consumer<DiagnosticsPrefs>(
-            builder: (context, diag, _) => SwitchListTile(
-              title: const Text('允许匿名诊断上报'),
-              subtitle: const Text(
-                '默认关闭；关闭时数据只留本机，绝不上传。不含病历。',
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-              value: diag.enabled,
-              onChanged: (v) => diag.setEnabled(v),
+          // R14-17 简洁模式：诊断分组属排查工具，隐藏。
+          if (!simple) ...[
+            IbdSectionHeader(
+              t('settings.diagnosticsGroup'),
+              padding: const EdgeInsets.only(top: 4, bottom: 10),
             ),
-          ),
-          const IbdSectionHeader(
-            '语言 / Language',
-            padding: EdgeInsets.only(top: 4, bottom: 10),
+            Consumer<DiagnosticsPrefs>(
+              builder: (context, diag, _) => SwitchListTile(
+                title: Text(t('settings.anonymousDiagnostics')),
+                subtitle: Text(
+                  t('settings.diagnosticsDesc'),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                value: diag.enabled,
+                onChanged: (v) => diag.setEnabled(v),
+              ),
+            ),
+          ],
+          IbdSectionHeader(
+            t('language'),
+            padding: const EdgeInsets.only(top: 4, bottom: 10),
           ),
           Consumer<AppLocale>(
+            // R14-17：三选一，groupValue 用 code（'zh' / 'en' / 'system'），
+            // 不再取 Locale.languageCode（跟随系统时 locale 为 null）。
             builder: (context, loc, _) => RadioGroup<String>(
-              groupValue: loc.locale.languageCode,
-              onChanged: (v) => loc.setLocale(v ?? 'zh'),
-              child: const Column(
+              groupValue: loc.code,
+              onChanged: (v) => loc.setLocale(AppLocale.normalize(v ?? 'zh')),
+              child: Column(
                 children: [
                   RadioListTile<String>(
-                    title: Text('中文'),
+                    title: Text(t('languageZh')),
                     value: 'zh',
                   ),
                   RadioListTile<String>(
-                    title: Text('English'),
+                    title: Text(t('languageEn')),
                     value: 'en',
+                  ),
+                  RadioListTile<String>(
+                    // 跟随系统：MaterialApp.locale 传 null，由平台区域决定。
+                    title: Text(t('languageSystem')),
+                    value: AppLocale.kSystem,
                   ),
                 ],
               ),
             ),
           ),
-          const IbdSectionHeader(
-            '可用性（大字/简洁）',
-            padding: EdgeInsets.only(top: 4, bottom: 10),
+          IbdSectionHeader(
+            t('accessibility'),
+            padding: const EdgeInsets.only(top: 4, bottom: 6),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text(
+              t('simpleModeDesc'),
+              style: TextStyle(
+                fontSize: 12,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
           ),
           Consumer<AccessibilityPrefs>(
             builder: (context, a11y, _) => Column(
               children: [
                 SwitchListTile(
-                  title: const Text('大字体模式'),
-                  subtitle: const Text(
-                    '文字放大 1.25×，方便阅读',
+                  title: Text(t('largeFont')),
+                  subtitle: Text(
+                    t('largeFontDesc'),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -785,9 +953,10 @@ class _SettingsPageState extends State<SettingsPage> {
                   onChanged: (v) => a11y.setLargeFont(v),
                 ),
                 SwitchListTile(
-                  title: const Text('简洁模式'),
-                  subtitle: const Text(
-                    '首页只显核心指标与今日待办',
+                  // R14-17：开关旁写明影响范围，避免被当成纯视觉精简。
+                  title: Text(t('simpleMode')),
+                  subtitle: Text(
+                    t('simpleModeNote'),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -797,91 +966,106 @@ class _SettingsPageState extends State<SettingsPage> {
               ],
             ),
           ),
-          const IbdSectionHeader(
-            '系统推送（可选）',
-            padding: EdgeInsets.only(top: 4, bottom: 10),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            '远程推送默认关闭。开启后仅注册设备令牌（只绑本机 app_user_uuid，'
-            '不强制登录），正文只给通用文案（如「您有一条用药提醒」），'
-            '不携带药品/剂量/病历。可随时注销；不把推送做成登录门禁。',
-            style: TextStyle(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-              fontSize: 12,
-              height: 1.5,
+          // R14-17 简洁模式：远程推送是可选能力，整组隐藏。
+          if (!simple) ...[
+            IbdSectionHeader(
+              t('settings.pushGroup'),
+              padding: const EdgeInsets.only(top: 4, bottom: 10),
             ),
-          ),
-          const SizedBox(height: 8),
-          SwitchListTile(
-            title: const Text('开启系统推送'),
-            subtitle: Text(
-              _push.optIn
-                  ? '已开启 · 令牌 ${_push.registeredTokenPrefix ?? '—'}…'
-                  : '关闭时零远程注册；本地注射提醒不受影响',
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
+            const SizedBox(height: 4),
+            Text(
+              t('settings.pushGroupDesc'),
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                fontSize: 12,
+                height: 1.5,
+              ),
             ),
-            value: _push.optIn,
-            onChanged: _busy || _push.busy ? null : _toggleSystemPush,
-          ),
-          Row(
-            children: [
-              TextButton(
-                onPressed: _busy || _push.busy || !_push.optIn
-                    ? null
-                    : _unregisterPushToken,
-                child: Text(
-                  '注销设备令牌',
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+            const SizedBox(height: 8),
+            SwitchListTile(
+              title: Text(t('settings.enablePush')),
+              subtitle: Text(
+                _push.optIn
+                    ? t('settings.pushOnStatus').replaceAll(
+                        '{t}', _push.registeredTokenPrefix ?? '—')
+                    : t('settings.pushOffStatus'),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+              value: _push.optIn,
+              onChanged: _busy || _push.busy ? null : _toggleSystemPush,
+            ),
+            // P1-6：英文文案比中文长，两个 TextButton 横排会溢出 350 宽
+            // （RenderFlex overflow），改用 Wrap 允许换行。
+            Wrap(
+              spacing: 4,
+              children: [
+                TextButton(
+                  onPressed: _busy || _push.busy || !_push.optIn
+                      ? null
+                      : _unregisterPushToken,
+                  child: Text(
+                    t('settings.revokeToken'),
+                    style:
+                        TextStyle(color: Theme.of(context).colorScheme.error),
+                  ),
                 ),
-              ),
-              TextButton(
-                onPressed: _busy || _push.busy || !_push.optIn
-                    ? null
-                    : _testSystemPush,
-                child: const Text('测试通用提醒'),
-              ),
-            ],
-          ),
+                TextButton(
+                  onPressed: _busy || _push.busy || !_push.optIn
+                      ? null
+                      : _testSystemPush,
+                  child: Text(t('settings.testPush')),
+                ),
+              ],
+            ),
+          ],
           const SizedBox(height: 12),
-          const IbdSectionHeader(
-            '应用标识（本机）',
-            padding: EdgeInsets.only(top: 4, bottom: 10),
-          ),
-          SelectableText(identity.uuid),
-          const SizedBox(height: 12),
-          if (_dbProbe != null)
-            Card(
-              child: ListTile(
-                leading: const Icon(Icons.lock),
-                title: const Text('本地库 SQLCipher'),
-                subtitle: Text(
-                  _dbProbe!['error'] != null
-                      ? '${_dbProbe!['error']}'
-                      : 'provider=${_dbProbe!['cipherProvider']} · '
-                          'key=${_dbProbe!['hasKey'] == true ? '已生成' : '缺失'} · '
-                          'size=${_dbProbe!['sizeBytes']}',
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                trailing: IconButton(
-                  icon: const Icon(Icons.refresh),
-                  onPressed: _loadDbProbe,
+          // R14-17 简洁模式：本机标识 / SQLCipher 探针属排查信息，隐藏。
+          if (!simple) ...[
+            IbdSectionHeader(
+              t('settings.appIdentity'),
+              padding: const EdgeInsets.only(top: 4, bottom: 10),
+            ),
+            SelectableText(identity.uuid),
+            const SizedBox(height: 12),
+            if (_dbProbe != null)
+              Card(
+                child: ListTile(
+                  leading: const Icon(Icons.lock),
+                  title: Text(t('settings.sqlCipherTitle')),
+                  subtitle: Text(
+                    _dbProbe!['error'] != null
+                        ? '${_dbProbe!['error']}'
+                        : t('settings.sqlCipherSummary')
+                            .replaceAll(
+                                '{p}', '${_dbProbe!['cipherProvider']}')
+                            .replaceAll(
+                                '{k}',
+                                _dbProbe!['hasKey'] == true
+                                    ? t('settings.sqlCipherKeyGenerated')
+                                    : t('settings.sqlCipherKeyMissing'))
+                            .replaceAll(
+                                '{s}', '${_dbProbe!['sizeBytes']}'),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  trailing: IconButton(
+                    icon: const Icon(Icons.refresh),
+                    onPressed: _loadDbProbe,
+                  ),
                 ),
               ),
-            ),
+          ],
           const SizedBox(height: 16),
           // U6：区块标题统一走 IbdSectionHeader；标题沿用「密文备份 / 恢复」，
           // 因为下方说明明确写了「不是实时多端同步」，叫「云同步」会误导用户。
-          const IbdSectionHeader(
-            '密文备份 / 恢复（可选）',
-            padding: EdgeInsets.only(top: 4, bottom: 10),
+          IbdSectionHeader(
+            t('settings.backupGroup'),
+            padding: const EdgeInsets.only(top: 4, bottom: 10),
           ),
           const SizedBox(height: 4),
           Text(
-            '病历默认只存在本机。这里做的是「手动密文快照」，不是实时多端同步；'
-            '恢复为按记录去重追加，不会清空现有数据。',
+            t('settings.backupGroupDesc'),
             style: TextStyle(
               color: Theme.of(context).colorScheme.onSurfaceVariant,
               fontSize: 12,
@@ -890,9 +1074,9 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
           const SizedBox(height: 8),
           SwitchListTile(
-            title: const Text('启用密文备份'),
-            subtitle: const Text(
-              '需设置备份口令；服务端无法解密病历',
+            title: Text(t('settings.enableEncryptedBackup')),
+            subtitle: Text(
+              t('settings.encryptedBackupDesc'),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
             ),
@@ -916,22 +1100,23 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
           FilledButton(
             onPressed: _busy ? null : _pushCipher,
-            child: Text(_busy ? '处理中…' : '上传加密快照'),
+            child: Text(
+              _busy ? t('settings.processing') : t('settings.uploadSnapshot'),
+            ),
           ),
           const SizedBox(height: 8),
           FilledButton.tonal(
             onPressed: _busy ? null : _restoreFromCloud,
-            child: const Text('从云端恢复（换机）'),
+            child: Text(t('settings.restoreFromCloud')),
           ),
           const SizedBox(height: 8),
           OutlinedButton(
             onPressed: _busy ? null : _export,
-            child: const Text('导出本地备份 JSON（明文）'),
+            child: Text(t('settings.exportPlainJson')),
           ),
           const SizedBox(height: 4),
           Text(
-            '导出的 JSON 是明文，离开加密库后请勿长期留在聊天/网盘；'
-            '传给医生前先核对内容。',
+            t('settings.exportPlainHint'),
             style: TextStyle(
               color: Theme.of(context).colorScheme.error,
               fontSize: 12,
@@ -940,12 +1125,12 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
           OutlinedButton(
             onPressed: _busy ? null : _import,
-            child: const Text('导入备份 JSON'),
+            child: Text(t('settings.importJson')),
           ),
           TextButton(
             onPressed: _busy ? null : _wipeCloud,
             child: Text(
-              '删除云端副本',
+              t('settings.deleteCloudCopy'),
               style: TextStyle(color: Theme.of(context).colorScheme.error),
             ),
           ),
@@ -978,11 +1163,17 @@ class _PhoneLinkCard extends StatelessWidget {
         leading: Icon(
           linked ? Icons.phone_iphone_rounded : Icons.phone_android_outlined,
         ),
-        title: Text(linked ? '已关联手机号' : '关联手机号（可选）'),
+        title: Text(linked
+            ? settingsText(context, 'settings.phoneLinked')
+            : settingsText(context, 'settings.linkPhone')),
         subtitle: Text(
           linked
-              ? '${phone != null && phone.isNotEmpty ? maskPhone(phone) : '已关联'} · 仅用于换机恢复 / 多端密文同步，可随时注销。病历仍在本机。'
-              : '可选能力，不是登录墙。未关联也可完整使用本机功能；关联仅服务换机恢复与密文同步。',
+              ? settingsTextF(context, 'settings.phoneLinkedDesc', {
+                  'p': phone != null && phone.isNotEmpty
+                      ? maskPhone(phone)
+                      : settingsText(context, 'settings.phoneLinkedFallback'),
+                })
+              : settingsText(context, 'settings.linkPhoneDesc'),
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
         ),
@@ -992,19 +1183,20 @@ class _PhoneLinkCard extends StatelessWidget {
                   final ok = await showDialog<bool>(
                     context: context,
                     builder: (ctx) => AlertDialog(
-                      title: const Text('注销关联？'),
-                      content: const Text(
-                        '将解除本机与手机号的关联（不影响本机病历）。\n'
-                        '云端密文副本需另行在「删除云端副本」中处理。',
+                      title:
+                          Text(settingsText(context, 'settings.revokeLinkTitle')),
+                      content: Text(
+                        settingsText(context, 'settings.revokeLinkBody'),
                       ),
                       actions: [
                         TextButton(
                           onPressed: () => Navigator.pop(ctx, false),
-                          child: const Text('取消'),
+                          child: Text(settingsText(context, 'cancel')),
                         ),
                         FilledButton(
                           onPressed: () => Navigator.pop(ctx, true),
-                          child: const Text('注销关联'),
+                          child: Text(settingsText(
+                              context, 'settings.revokeLinkAction')),
                         ),
                       ],
                     ),
@@ -1012,7 +1204,8 @@ class _PhoneLinkCard extends StatelessWidget {
                   if (ok != true || !context.mounted) return;
                   await context.read<AuthSession>().logout();
                 },
-                child: Text('注销', style: TextStyle(color: scheme.error)),
+                child: Text(settingsText(context, 'settings.revokeAction'),
+                    style: TextStyle(color: scheme.error)),
               )
             : const Icon(Icons.chevron_right_rounded),
         onTap: linked ? null : onOpen,
@@ -1024,4 +1217,24 @@ class _PhoneLinkCard extends StatelessWidget {
     if (phone.length < 7) return phone;
     return '${phone.substring(0, 3)}****${phone.substring(phone.length - 4)}';
   }
+}
+
+/// P1-6：设置页文案查表（State 与 _PhoneLinkCard 共用）。
+///
+/// 没有 AppLocale（既有测试 / 预览 / 纯函数场景）时回落中文，
+/// 与 build 内基于 watch 的局部 t() 同语义。
+String settingsText(BuildContext context, String key) =>
+    context.read<AppLocale?>()?.t(key) ?? AppLocale.zh(key);
+
+/// 带插值的查表：把文案里的 {name} 换成实参。
+String settingsTextF(
+  BuildContext context,
+  String key,
+  Map<String, String> args,
+) {
+  var text = settingsText(context, key);
+  args.forEach((k, v) {
+    text = text.replaceAll('{$k}', v);
+  });
+  return text;
 }

@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../../core/ai/ai_rules.dart';
 import '../../core/db/repositories.dart';
+import '../../core/lab/lab_value.dart';
 import '../../core/ui/disclaimer.dart';
+import '../../core/ui/state_views.dart';
 import '../../core/ui/theme.dart';
 
 /// D4：AI/规则辅助分析（本地统计，仅供参考，非诊断）。
@@ -59,9 +61,11 @@ class _AiRulesPageState extends State<AiRulesPage> {
         final values = <double>[];
         final dates = <String>[];
         for (final r in rows) {
-          final v = (r['value'] as num?)?.toDouble();
-          if (v == null) continue;
-          values.add(v);
+          // V13-10：带运算符（`>1800`）与定性（`阴性`）的结果不参与
+          // 趋势统计与连续升高判定，只保留原文。
+          final lv = LabValue.ofRow(r);
+          if (!lv.canCompare) continue;
+          values.add(lv.value!);
           dates.add('${r['date']}');
         }
         if (values.isEmpty) continue;
@@ -109,7 +113,7 @@ class _AiRulesPageState extends State<AiRulesPage> {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _error = '$e';
+        _error = ibdErrorMessage(e);
       });
     }
   }
@@ -131,14 +135,16 @@ class _AiRulesPageState extends State<AiRulesPage> {
               children: [
                 Text(
                   '本机规则统计，不能替代医生诊断。',
-                  style: TextStyle(fontSize: 12, color: context.ibd.textSecondary),
+                  style:
+                      TextStyle(fontSize: 12, color: context.ibd.textSecondary),
                 ),
                 if (_error != null)
                   Text('加载失败：$_error',
                       style: TextStyle(color: context.ibd.danger)),
                 const SizedBox(height: 12),
                 const Text('指标趋势',
-                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+                    style:
+                        TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
                 const SizedBox(height: 8),
                 if (_trends.isEmpty)
                   Text('暂无检验序列，可先录入检验',
@@ -170,7 +176,8 @@ class _AiRulesPageState extends State<AiRulesPage> {
                 ),
                 const SizedBox(height: 16),
                 const Text('异常提示',
-                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+                    style:
+                        TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
                 const SizedBox(height: 8),
                 if (_alerts.isEmpty)
                   Text('未触发规则',
@@ -183,7 +190,8 @@ class _AiRulesPageState extends State<AiRulesPage> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(a.title,
-                              style: const TextStyle(fontWeight: FontWeight.w700)),
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.w700)),
                           const SizedBox(height: 4),
                           Text(a.detail, style: const TextStyle(fontSize: 13)),
                         ],
@@ -193,7 +201,8 @@ class _AiRulesPageState extends State<AiRulesPage> {
                 ),
                 const SizedBox(height: 16),
                 const Text('用药前后检验对比',
-                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+                    style:
+                        TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
                 const SizedBox(height: 8),
                 if (_medDeltas.isEmpty)
                   Text('暂无足够检验点做前后对比',
@@ -214,7 +223,8 @@ class _AiRulesPageState extends State<AiRulesPage> {
                 const SizedBox(height: 12),
                 Text(
                   '规则仅供参考；不自动外发、不推送云端。LLM 总结默认关闭（未启用）。',
-                  style: TextStyle(fontSize: 12, color: context.ibd.textSecondary),
+                  style:
+                      TextStyle(fontSize: 12, color: context.ibd.textSecondary),
                 ),
                 // T7：非诊断/非治疗声明
                 const DisclaimerFooter(),

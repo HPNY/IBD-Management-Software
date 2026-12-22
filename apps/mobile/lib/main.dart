@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
 
 import 'core/api/api_config.dart';
@@ -68,9 +69,31 @@ Widget _buildRoot({
         : MaterialApp(
             title: 'IBDers',
             debugShowCheckedModeBanner: false,
+            // R14-17：库损坏恢复页同样跟随用户在设置页选定的语言（system → null）。
+            locale: locale.locale,
+            localizationsDelegates: const [
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            supportedLocales: const [Locale('zh'), Locale('en')],
             theme: buildIbdTheme(),
             darkTheme: buildIbdDarkTheme(),
             themeMode: ThemeMode.system,
+            // P1-1：库损坏恢复页同样要叠加系统字号 × 应用大字体倍率，
+            // 否则用户在恢复页看到的仍是系统默认字号。
+            builder: (context, child) {
+              final appScale = context.watch<AccessibilityPrefs>().textScale;
+              return MediaQuery(
+                data: MediaQuery.of(context).copyWith(
+                  textScaler: composeTextScaler(
+                    MediaQuery.textScalerOf(context),
+                    appScale,
+                  ),
+                ),
+                child: child ?? const SizedBox.shrink(),
+              );
+            },
             home: DbFailurePage(
               error: dbError,
               onRecovered: () => runApp(
@@ -98,14 +121,25 @@ class IbdApp extends StatelessWidget {
       title: 'IBDers',
       debugShowCheckedModeBanner: false,
       locale: locale.locale,
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      supportedLocales: const [Locale('zh'), Locale('en')],
       theme: buildIbdTheme(),
       darkTheme: buildIbdDarkTheme(),
       themeMode: ThemeMode.system,
       builder: (context, child) {
-        final scale = context.watch<AccessibilityPrefs>().textScale;
+        // P1-1：应用倍率与系统缩放相乘（不是替换），并夹紧到最大 2 倍。
+        final appScale = context.watch<AccessibilityPrefs>().textScale;
         return MediaQuery(
-          data: MediaQuery.of(context)
-              .copyWith(textScaler: TextScaler.linear(scale)),
+          data: MediaQuery.of(context).copyWith(
+            textScaler: composeTextScaler(
+              MediaQuery.textScalerOf(context),
+              appScale,
+            ),
+          ),
           child: child ?? const SizedBox.shrink(),
         );
       },
