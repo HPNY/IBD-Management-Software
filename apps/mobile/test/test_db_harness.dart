@@ -48,7 +48,11 @@ class TestDbHarness {
               night_wakes INTEGER,
               stress_level INTEGER,
               stress_source TEXT,
-              data_flags INTEGER NOT NULL DEFAULT 0
+              data_flags INTEGER NOT NULL DEFAULT 0,
+              weight_kg REAL,
+              fever_c REAL,
+              flare_flag INTEGER,
+              nocturnal_symptom INTEGER
             )
           ''');
           await db.execute('''

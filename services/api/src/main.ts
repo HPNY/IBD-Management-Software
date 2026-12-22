@@ -30,21 +30,18 @@ async function bootstrap() {
 
   // 生产默认不自动迁移；需显式 RUN_MIGRATIONS=true（或独立 Job）
   const runMigrations =
-    process.env.RUN_MIGRATIONS === "true" ||
-    (!isProd && process.env.RUN_MIGRATIONS !== "false");
+    process.env.RUN_MIGRATIONS === "true" || (!isProd && process.env.RUN_MIGRATIONS !== "false");
 
   if (runMigrations) {
     try {
       const ds = app.get(DataSource);
       const executed = await ds.runMigrations({ transaction: "each" });
-      // eslint-disable-next-line no-console
       console.log(
         executed.length
           ? `migrations applied: ${executed.map((m) => m.name).join(", ")}`
           : "migrations up to date",
       );
     } catch (err) {
-      // eslint-disable-next-line no-console
       console.error("migration run failed", err);
       throw err;
     }
@@ -52,8 +49,12 @@ async function bootstrap() {
 
   const port = Number(process.env.PORT ?? 3000);
   await app.listen(port);
-  // eslint-disable-next-line no-console
   console.log(`API listening on :${port}`);
 }
 
-bootstrap();
+// 顶层启动失败必须显式收口：否则未处理的 Promise 拒绝只打印告警，
+// 进程仍以 0 退出，容器编排会误判为「正常退出」。
+void bootstrap().catch((err: unknown) => {
+  console.error("bootstrap failed", err);
+  process.exitCode = 1;
+});

@@ -97,9 +97,7 @@ void main() {
     expect(rec['source'], 'ai');
     final items = rec['items'] as List;
     expect(items, hasLength(2));
-    final names = items
-        .map((e) => (e as Map)['nameNorm'] as String)
-        .toSet();
+    final names = items.map((e) => (e as Map)['nameNorm'] as String).toSet();
     expect(names, {'超敏C反应蛋白', '白细胞计数'});
     final crp = items.firstWhere(
       (e) => (e as Map)['nameNorm'] == '超敏C反应蛋白',
@@ -169,7 +167,7 @@ void main() {
     await tester.tap(find.text('保存本次检验到本机'));
     await tester.pump();
     expect(
-      find.text('请通过套餐或报告解析至少填写一项数值'),
+      find.text('请至少填写一项检验结果（纯数值、>1800 这类运算符值、阴性这类定性原文均可）'),
       findsOneWidget,
     );
   });

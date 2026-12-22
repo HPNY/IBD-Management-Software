@@ -34,7 +34,13 @@ export default function Summary() {
       <View className="card">
         <Text className="body">{text}</Text>
       </View>
-      <Button type="primary" onClick={share}>
+      <Button
+        type="primary"
+        onClick={() => {
+          // share 内部已 try/catch 并 toast 失败原因，这里只标记为有意不等待。
+          void share();
+        }}
+      >
         复制摘要分享
       </Button>
       <Text className="muted">不含原始 PDF · 分享前请自行核对</Text>

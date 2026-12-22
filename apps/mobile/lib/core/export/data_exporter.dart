@@ -5,6 +5,8 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../db/repositories.dart';
+import '../lab/lab_value.dart';
+import 'export_naming.dart';
 
 /// 本地 CSV 导出：检验 / 用药 / 症状 / 排便 / 量表。
 class DataExporter {
@@ -52,7 +54,8 @@ class DataExporter {
           '${lab['hospital'] ?? ''}',
           '${lab['source'] ?? ''}',
           '${m['name_norm'] ?? m['name'] ?? ''}',
-          '${m['value'] ?? ''}',
+          // V13-10：导出原文，运算符/定性值不被抹成空。
+          labValueDisplay(m),
           '${m['unit'] ?? ''}',
           '${m['flag'] ?? ''}',
         ]);
@@ -63,7 +66,17 @@ class DataExporter {
 
   Future<String> exportMedicationsCsv() async {
     final rows = <List<String>>[
-      ['id', 'drug', 'dosage', 'frequency', 'route', 'start', 'end', 'status', 'reason'],
+      [
+        'id',
+        'drug',
+        'dosage',
+        'frequency',
+        'route',
+        'start',
+        'end',
+        'status',
+        'reason'
+      ],
     ];
     for (final m in await _meds.listAll()) {
       rows.add([
@@ -162,11 +175,20 @@ class DataExporter {
     return _csv(rows);
   }
 
-  /// 导出多表到 zip 目录并系统分享。
+  /// V13-42：命名与格式契约统一见 `core/export/export_naming.dart`。
+  static const String exportFolderPrefix = ExportNaming.exportFolderPrefix;
+  static const String exportFormat = ExportNaming.exportFormat;
+  static const List<String> csvTableFiles = ExportNaming.csvTableFiles;
+
+  static String exportFolderName(DateTime t) =>
+      ExportNaming.exportFolderName(t);
+
+  /// 导出多表到 `ibders_export_<时间戳>/` 目录并系统分享。
   Future<String> exportAllAndShare() async {
     final dir = await getApplicationDocumentsDirectory();
-    final ts = DateTime.now().toIso8601String().replaceAll(':', '-').split('.').first;
-    final folder = Directory('${dir.path}/ibders_export_$ts');
+    final folder = Directory(
+      '${dir.path}/${ExportNaming.exportFolderName(DateTime.now())}',
+    );
     await folder.create(recursive: true);
 
     final files = <String, String>{
@@ -192,7 +214,7 @@ class DataExporter {
 
   Future<Map<String, dynamic>> buildJsonBundle() async {
     return {
-      'format': 'ibders.export.v1',
+      'format': ExportNaming.exportFormat,
       'exportedAt': DateTime.now().toIso8601String(),
       'labs': await _labs.listAll(),
       'medications': await _meds.listAll(),

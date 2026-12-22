@@ -46,6 +46,25 @@ export class InjectionEntity {
   @Column({ type: "text", nullable: true })
   notes: string | null;
 
+  /** 医嘱/预约日期：存在时优先于 plannedDate（PRD §2.2.3，产品不自动改写医嘱）。 */
+  @Column({ type: "date", nullable: true })
+  nextAppointment: string | null;
+
+  /** doctor_order_priority（默认）| derived；见 PRD §2.2.3。 */
+  @Column({ type: "varchar", length: 32, nullable: true })
+  scheduleRule: string | null;
+
+  /** 偏差天数 = 实际 − （预约 ?? 计划），正=延后、负=提前；只读，不参与自动改期。 */
+  @Column({ type: "int", nullable: true })
+  deviationDays: number | null;
+
+  /** 7 值枚举（doctor_adjusted / appointment_conflict / illness / travel_work / forgot / supply / other）。 */
+  @Column({ type: "varchar", length: 32, nullable: true })
+  deviationReason: string | null;
+
+  @Column({ type: "text", nullable: true })
+  deviationNote: string | null;
+
   @CreateDateColumn()
   createdAt: Date;
 

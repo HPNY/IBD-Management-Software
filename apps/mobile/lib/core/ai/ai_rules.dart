@@ -121,7 +121,8 @@ MetricTrend summarizeSeries({
       final d = DateTime.tryParse(dates[i]);
       if (d == null) continue;
       final day = DateTime(d.year, d.month, d.day);
-      if (!day.isBefore(start) && !day.isAfter(DateTime(ref.year, ref.month, ref.day))) {
+      if (!day.isBefore(start) &&
+          !day.isAfter(DateTime(ref.year, ref.month, ref.day))) {
         sum += values[i];
         n++;
       }
@@ -154,7 +155,7 @@ List<AiAlert> labConsecutiveRise({
       kind: 'lab_consecutive_up',
       title: '$name 连续两次升高',
       detail:
-          '最近三次：${values[n - 3].toStringAsFixed(1)} → ${values[n - 2].toStringAsFixed(1)} → ${values[n - 1].toStringAsFixed(1)}。建议就医评估。',
+          '最近三次：${values[n - 3].toStringAsFixed(1)} → ${values[n - 2].toStringAsFixed(1)} → ${values[n - 1].toStringAsFixed(1)}。可在下次就诊时向医生出示该趋势。',
       severity: 'warn',
     ));
   }
@@ -182,7 +183,7 @@ List<AiAlert> bloodStreak({
     out.add(AiAlert(
       kind: 'blood_streak',
       title: '便血连续 $streak 天',
-      detail: '从 ${dates[n - streak]} 至 ${dates[n - 1]}。建议尽快就医。',
+      detail: '从 ${dates[n - streak]} 至 ${dates[n - 1]}。请尽快联系医生，由医生判断是否需要就诊。',
       severity: 'warn',
     ));
   }
@@ -201,14 +202,14 @@ List<AiAlert> stoolSurge({
   final prior = dailyCounts.sublist(0, dailyCounts.length - 1);
   final baseWindow =
       prior.length <= 7 ? prior : prior.sublist(prior.length - 7);
-  final base =
-      baseWindow.reduce((a, b) => a + b) / (baseWindow.isEmpty ? 1 : baseWindow.length);
+  final base = baseWindow.reduce((a, b) => a + b) /
+      (baseWindow.isEmpty ? 1 : baseWindow.length);
   if (today >= minToday && today - base >= surgeDelta) {
     out.add(AiAlert(
       kind: 'stool_surge',
       title: '排便次数突增',
       detail:
-          '今日 $today 次 · 近 7 日均 ${base.toStringAsFixed(1)} 次。建议补水并评估是否就医。',
+          '今日 $today 次 · 近 7 日均 ${base.toStringAsFixed(1)} 次。可留意补水与排便变化；复诊时把这几天的记录出示给医生。',
       severity: 'warn',
     ));
   }

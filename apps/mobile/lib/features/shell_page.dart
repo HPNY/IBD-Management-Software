@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../core/i18n/app_locale.dart';
 import '../core/identity/local_identity.dart';
 import 'analysis/analysis_tab.dart';
 import 'home/dashboard_tab.dart';
@@ -19,6 +20,42 @@ class ShellTabs {
   static const me = 4;
 }
 
+/// R14-17：底部导航标签走 i18n。
+///
+/// 单独抽成函数是为了让「切语言后壳层文案变化」可以脱离整个 Shell 测试：
+/// 真壳里还挂着 5 个业务页（各自要本机库/推送），不适合在 widget 测试里整棵构建。
+/// [locale] 为 null（无 Provider 的测试或预览场景）时回落中文。
+List<NavigationDestination> shellDestinations(AppLocale? locale) {
+  String t(String key) => locale?.t(key) ?? AppLocale.zh(key);
+  return [
+    NavigationDestination(
+      icon: const Icon(Icons.home_outlined),
+      selectedIcon: const Icon(Icons.home_rounded),
+      label: t('tabHome'),
+    ),
+    NavigationDestination(
+      icon: const Icon(Icons.favorite_outline_rounded),
+      selectedIcon: const Icon(Icons.favorite_rounded),
+      label: t('tabCheckin'),
+    ),
+    NavigationDestination(
+      icon: const Icon(Icons.vaccines_outlined),
+      selectedIcon: const Icon(Icons.vaccines_rounded),
+      label: t('tabInjection'),
+    ),
+    NavigationDestination(
+      icon: const Icon(Icons.insights_rounded),
+      selectedIcon: const Icon(Icons.insights_rounded),
+      label: t('tabAnalysis'),
+    ),
+    NavigationDestination(
+      icon: const Icon(Icons.person_outline_rounded),
+      selectedIcon: const Icon(Icons.person_rounded),
+      label: t('tabMe'),
+    ),
+  ];
+}
+
 class ShellPage extends StatefulWidget {
   const ShellPage({super.key});
 
@@ -32,6 +69,8 @@ class _ShellPageState extends State<ShellPage> {
   @override
   Widget build(BuildContext context) {
     final identity = context.watch<LocalIdentity>();
+    // 可空查找：壳层在测试/预览里可能没有 AppLocale Provider，此时回落中文。
+    final locale = context.watch<AppLocale?>();
     final pages = [
       DashboardTab(onOpen: _goTab),
       const SymptomPage(embedded: true),
@@ -45,33 +84,7 @@ class _ShellPageState extends State<ShellPage> {
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
         onDestinationSelected: (i) => setState(() => _index = i),
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home_rounded),
-            label: '首页',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.favorite_outline_rounded),
-            selectedIcon: Icon(Icons.favorite_rounded),
-            label: '打卡',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.vaccines_outlined),
-            selectedIcon: Icon(Icons.vaccines_rounded),
-            label: '注射',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.insights_rounded),
-            selectedIcon: Icon(Icons.insights_rounded),
-            label: '分析',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.person_outline_rounded),
-            selectedIcon: Icon(Icons.person_rounded),
-            label: '我的',
-          ),
-        ],
+        destinations: shellDestinations(locale),
       ),
     );
   }

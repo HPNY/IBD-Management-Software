@@ -97,7 +97,7 @@ void main() {
     await _pump(tester, _FakeSource());
     // U6：空态从「暂无 X」升级为带引导文案的卡片
     expect(find.textContaining('还没有授权任何医生'), findsOneWidget);
-    expect(find.textContaining('还没有医生建议'), findsOneWidget);
+    expect(find.textContaining('还没有医生留言'), findsOneWidget);
     expect(find.textContaining('还没有审计记录'), findsOneWidget);
   });
 

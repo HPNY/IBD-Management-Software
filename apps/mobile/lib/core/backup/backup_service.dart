@@ -8,8 +8,15 @@ import 'package:sqflite_sqlcipher/sqflite.dart';
 import 'package:uuid/uuid.dart';
 
 import '../db/local_db.dart';
+import '../lab/lab_wide.dart';
+import '../medication/medication_history_repositories.dart';
 import '../db/repositories.dart';
+import '../exam/exam_type.dart';
+import '../export/export_naming.dart';
+import '../parse/parse_review.dart';
+import '../parse/processed_pdf.dart';
 import '../skill/local_skill_store.dart';
+import '../todo/todo_repository.dart';
 import 'backup_crypto.dart';
 
 /// 本地导出/导入 + 可选云密文快照。
@@ -27,7 +34,24 @@ class BackupService {
       _dbOverride ?? await LocalDb.instance.database;
   static const _kPass = 'ibd_backup_passphrase_v2';
   static const _legacyPass = 'ibd_backup_passphrase';
-  static const _format = 'ibders.backup.v2';
+
+  // V13-42：命名与格式契约统一放在 `core/export/export_naming.dart`，
+  // 此处保留公开别名，便于调用方与测试按 BackupService 引用。
+  static const String backupFormat = ExportNaming.backupFormat;
+  static const String legacyBackupFormat = ExportNaming.legacyBackupFormat;
+  static const int backupSchemaVersion = ExportNaming.backupSchemaVersion;
+  static const String backupFilePrefix = ExportNaming.backupFilePrefix;
+  static const String backupFileExtension = ExportNaming.backupFileExtension;
+  static const List<String> backupTopLevelKeys =
+      ExportNaming.backupTopLevelKeys;
+
+  /// 时间戳片段：`yyyy-MM-ddTHH-mm-ss`（本地时间）。
+  static String backupTimeStamp(DateTime t) => ExportNaming.timeStamp(t);
+
+  /// 导出文件名：`ibders_backup_<yyyy-MM-ddTHH-mm-ss>.json`。
+  static String backupFileName(DateTime t) => ExportNaming.backupFileName(t);
+
+  static const _format = backupFormat;
   static const _storage = FlutterSecureStorage(
     aOptions: AndroidOptions(encryptedSharedPreferences: true),
     iOptions: IOSOptions(
@@ -71,7 +95,7 @@ class BackupService {
     final skillCount = await LocalSkillStore.count();
     return {
       'format': _format,
-      'schemaVersion': 2,
+      'schemaVersion': backupSchemaVersion,
       'appUserId': appUserId,
       'exportedAt': DateTime.now().toIso8601String(),
       'labs': await labs.listAll(),
@@ -83,6 +107,15 @@ class BackupService {
       'bathroom': await bathroom.listAll(),
       'surveys': await surveys.listAll(),
       'exams': await exams.listAll(),
+      // V13-15：待核对队列的核对状态属于病历档案的一部分，
+      // 删除云端原件不得连核对记录一起丢（PRD §2.1.6.4）。
+      'parseReviewQueue': await db.query(ParseReviewQueueRepository.table),
+      // V13-16：已处理 PDF 清单（§2.1.6.4：删原件不得删处理痕迹与去重键）。
+      'processedPdfLog': await db.query(ProcessedPdfRepository.table),
+      // V13-30：用药变更史（七类）与时间轴同源，导出时整表留档。
+      'medicationChanges': await db.query(MedicationChangeRepository.table),
+      // V13-37：待办中心（完成留痕属于病历档案，导出时整表留档）。
+      'todos': await db.query(TodoRepository.table),
       'surgeries': await surgeries.listAll(),
       'foodLogs': await food.listAll(),
       'drugReviews': await drugReviews.listAll(),
@@ -93,12 +126,7 @@ class BackupService {
   Future<String> exportToFile() async {
     final data = await exportAll();
     final dir = await getApplicationDocumentsDirectory();
-    final ts = DateTime.now()
-        .toIso8601String()
-        .replaceAll(':', '-')
-        .split('.')
-        .first;
-    final file = File('${dir.path}/ibders_backup_$ts.json');
+    final file = File('${dir.path}/${backupFileName(DateTime.now())}');
     await file.writeAsString(jsonEncode(data), flush: true);
     return file.path;
   }
@@ -107,7 +135,7 @@ class BackupService {
   Future<int> importFromJsonString(String raw) async {
     final data = jsonDecode(raw) as Map<String, dynamic>;
     final format = data['format'];
-    if (format != _format && format != 'ibders.backup.v1') {
+    if (format != _format && format != legacyBackupFormat) {
       throw Exception('unsupported backup format: $format');
     }
     final db = await _db;
@@ -123,6 +151,8 @@ class BackupService {
             'date': _str(lab['date']) ?? _today(),
             'hospital': _str(lab['hospital']),
             'source': _str(lab['source']) ?? 'import',
+            // V13-24：日期来源随备份往返；旧备份无该字段 → 空串（未记录）。
+            'date_source': _str(lab['date_source'] ?? lab['dateSource']) ?? '',
             'created_at':
                 _str(lab['created_at']) ?? DateTime.now().toIso8601String(),
           });
@@ -134,19 +164,36 @@ class BackupService {
           await txn.insert('lab_items', {
             'id': itemId,
             'lab_id': id,
-            'name_norm': _str(it['name_norm'] ?? it['nameNorm'] ?? it['name']) ?? '',
+            'name_norm':
+                _str(it['name_norm'] ?? it['nameNorm'] ?? it['name']) ?? '',
             'name_raw': _str(it['name_raw'] ?? it['nameRaw']) ??
                 _str(it['name_norm'] ?? it['name']) ??
                 '',
+            // V13-10：带运算符/定性的行 value 为空，原文随备份往返。
             'value': it['value'],
             'unit': _str(it['unit']),
             'ref_min': it['ref_min'] ?? it['refMin'],
             'ref_max': it['ref_max'] ?? it['refMax'],
             'flag': _str(it['flag']),
+            // V13-09：来源随备份往返，缺失时按 mapping 兜底。
+            'ref_source':
+                _str(it['ref_source'] ?? it['refSource']) ?? 'mapping',
+            'ref_text': _str(it['ref_text'] ?? it['refText']),
+            // V13-10：值语义三列；旧备份缺失时按「无数值」处理。
+            'value_text': _str(it['value_text'] ?? it['valueText']),
+            'value_operator':
+                _str(it['value_operator'] ?? it['valueOperator']) ?? '',
+            'value_qualitative':
+                (it['value_qualitative'] ?? it['valueQualitative']) == true ||
+                        (it['value_qualitative'] ?? it['valueQualitative']) == 1
+                    ? 1
+                    : 0,
           });
           restored++;
         }
       }
+      // V13-08：备份只含长表，导入后按长表幂等重建宽表行（旧行缺列留空）。
+      await LabWideWriter.rebuildAll(txn);
 
       // 2) 用药 + 副作用
       for (final m in _rows(data['medications'])) {
@@ -168,11 +215,20 @@ class BackupService {
           restored++;
         }
       }
+      // R14-07：老库可能还没有推送状态列，按实际列决定是否写。
+      final adverseColumns = {
+        for (final c in await txn.rawQuery('PRAGMA table_info(adverse_events)'))
+          '${c['name']}'
+      };
       for (final e in _rows(data['adverseEvents'])) {
         final id = _str(e['id']) ?? const Uuid().v4();
-        if (await _exists(txn, 'adverse_events', id)) continue;
+        if (await _exists(txn, 'adverse_events', id)) {
+          continue;
+        }
         final medId = _str(e['medication_id'] ?? e['medicationId']);
-        if (medId == null || !await _exists(txn, 'medications', medId)) continue;
+        if (medId == null || !await _exists(txn, 'medications', medId)) {
+          continue;
+        }
         await txn.insert('adverse_events', {
           'id': id,
           'medication_id': medId,
@@ -180,6 +236,11 @@ class BackupService {
           'severity': _str(e['severity']) ?? 'mild',
           'occurred_at': _str(e['occurred_at'] ?? e['occurredAt']) ?? _today(),
           'notes': _str(e['notes']),
+          // R14-07：保留推送状态，恢复备份后不会把已同步事件再推一次。
+          if (adverseColumns.contains('server_id'))
+            'server_id': _str(e['server_id'] ?? e['serverId']),
+          if (adverseColumns.contains('synced_at'))
+            'synced_at': _str(e['synced_at'] ?? e['syncedAt']),
         });
         restored++;
       }
@@ -191,13 +252,23 @@ class BackupService {
         await txn.insert('injections', {
           'id': id,
           'drug': _str(j['drug'] ?? j['drug_name']) ?? '',
-          'planned_date': _str(j['planned_date'] ?? j['plannedDate']) ?? _today(),
+          'planned_date':
+              _str(j['planned_date'] ?? j['plannedDate']) ?? _today(),
           'actual_date': _str(j['actual_date'] ?? j['actualDate']),
           'phase': _str(j['phase']) ?? 'maintenance',
           'dose': _str(j['dose']) ?? '',
           'route': _str(j['route']) ?? 'sc',
           'week_number': j['week_number'] ?? j['weekNumber'] ?? 0,
           'notes': _str(j['notes']),
+          // V13-20：预约/排期规则/偏差字段随备份往返（旧备份缺键按空处理）。
+          'next_appointment':
+              _str(j['next_appointment'] ?? j['nextAppointment']),
+          'schedule_rule': _str(j['schedule_rule'] ?? j['scheduleRule']) ?? '',
+          'deviation_days': j['deviation_days'] ?? j['deviationDays'],
+          'deviation_reason':
+              _str(j['deviation_reason'] ?? j['deviationReason']),
+          'deviation_note': _str(j['deviation_note'] ?? j['deviationNote']),
+          'reschedule_log': _str(j['reschedule_log'] ?? j['rescheduleLog']),
         });
         restored++;
       }
@@ -263,6 +334,14 @@ class BackupService {
           'night_wakes': s['night_wakes'] ?? s['nightWakes'],
           'stress_level': s['stress_level'] ?? s['stressLevel'],
           'stress_source': _str(s['stress_source'] ?? s['stressSource']),
+          // V13-19：体重 / 体温 / 急性加重 / 夜间症状（旧备份无这些键 → null，
+          // 即「未记录」，不会被当成 0）。
+          'weight_kg': s['weight_kg'] ?? s['weightKg'],
+          'fever_c': s['fever_c'] ?? s['feverC'],
+          'flare_flag': _boolInt(s['flare_flag'] ?? s['flareFlag']),
+          'nocturnal_symptom': _boolInt(
+            s['nocturnal_symptom'] ?? s['nocturnalSymptom'],
+          ),
         });
         restored++;
       }
@@ -315,6 +394,15 @@ class BackupService {
           'findings': _str(e['findings']),
           'diagnosis': _str(e['diagnosis']),
           'score': _str(e['score']),
+          // V13-12/V13-14：评分三拆与检查类型六值编码必须一起备份，
+          // 否则恢复后评分分段与类型分组会退化成「分段缺失 / 其他」。
+          'score_type': _str(e['score_type'] ?? e['scoreType']) ?? '',
+          'score_value': e['score_value'] ?? e['scoreValue'],
+          'score_raw': _str(e['score_raw'] ?? e['scoreRaw']),
+          'score_table_version':
+              _str(e['score_table_version'] ?? e['scoreTableVersion']),
+          'type_code': _str(e['type_code'] ?? e['typeCode']) ??
+              examTypeCodeFromText(_str(e['type']) ?? ''),
           'comparison': _str(e['comparison']),
           'created_at':
               _str(e['created_at']) ?? DateTime.now().toIso8601String(),
@@ -340,6 +428,148 @@ class BackupService {
         restored++;
       }
 
+      // 8b) V13-15：解析待核对队列（同文件按 file_name 去重，失败次数取大值）
+      for (final q in _rows(data['parseReviewQueue'])) {
+        final fileName = _str(q['file_name'] ?? q['fileName']) ?? '';
+        if (fileName.isEmpty) continue;
+        final existing = await txn.query(
+          ParseReviewQueueRepository.table,
+          where: 'file_name = ?',
+          whereArgs: [fileName],
+          limit: 1,
+        );
+        final row = {
+          'id': _str(q['id']) ?? const Uuid().v4(),
+          'file_name': fileName,
+          'pdf_path': _str(q['pdf_path'] ?? q['pdfPath']),
+          'recognized_fields':
+              _str(q['recognized_fields'] ?? q['recognizedFields']),
+          'missing_fields': _str(q['missing_fields'] ?? q['missingFields']),
+          'reason': _str(q['reason']),
+          'added_at': _str(q['added_at'] ?? q['addedAt']) ??
+              DateTime.now().toIso8601String(),
+          'updated_at': _str(q['updated_at'] ?? q['updatedAt']) ??
+              DateTime.now().toIso8601String(),
+          'status': parseReviewStatusFromCode(
+            _str(q['status'] ?? q['state']),
+          ).code,
+          'fail_count': (q['fail_count'] ?? q['failCount'] ?? 1) as int? ?? 1,
+          'note': _str(q['note']),
+        };
+        if (existing.isEmpty) {
+          await txn.insert(ParseReviewQueueRepository.table, row);
+        } else {
+          // 本机已有同文件：只补记更大的失败次数，不覆盖人工修正状态。
+          final prev = (existing.first['fail_count'] as num?)?.toInt() ?? 1;
+          final incoming = row['fail_count'] as int;
+          if (incoming > prev) {
+            await txn.update(
+              ParseReviewQueueRepository.table,
+              {'fail_count': incoming},
+              where: 'id = ?',
+              whereArgs: [existing.first['id']],
+            );
+          }
+        }
+        restored++;
+      }
+
+      // 8c) V13-16：已处理 PDF 清单（同去重键取处理时间更晚的一条）
+      for (final p in _rows(data['processedPdfLog'])) {
+        final key = _str(p['dedupe_key'] ?? p['dedupeKey']) ?? '';
+        final fileName = _str(p['file_name'] ?? p['fileName']) ?? '';
+        if (key.isEmpty || fileName.isEmpty) continue;
+        final existing = await txn.query(
+          ProcessedPdfRepository.table,
+          where: 'dedupe_key = ?',
+          whereArgs: [key],
+          limit: 1,
+        );
+        final processedAt = _str(p['processed_at'] ?? p['processedAt']) ??
+            DateTime.now().toIso8601String();
+        final row = {
+          'id': _str(p['id']) ?? const Uuid().v4(),
+          'file_name': fileName,
+          'file_size': (p['file_size'] ?? p['fileSize']) as int?,
+          'report_date': _str(p['report_date'] ?? p['date']) ?? '',
+          'kind': processedPdfKindFromCode(_str(p['kind'])).code,
+          'dedupe_key': key,
+          'processed_at': processedAt,
+          'status': processedPdfStatusFromCode(_str(p['status'])).code,
+          'result_json': _str(p['result_json'] ?? p['resultSummary']),
+          'note': _str(p['note']),
+        };
+        if (existing.isEmpty) {
+          await txn.insert(ProcessedPdfRepository.table, row);
+        } else {
+          // 本机已有同去重键：保留更早记录，只在备份里更新更晚时替换痕迹。
+          final prevAt = _str(existing.first['processed_at']) ?? '';
+          if (processedAt.compareTo(prevAt) > 0) {
+            await txn.update(
+              ProcessedPdfRepository.table,
+              {
+                'processed_at': processedAt,
+                'status': row['status'],
+                'result_json': row['result_json'],
+                'note': row['note'],
+              },
+              where: 'id = ?',
+              whereArgs: [existing.first['id']],
+            );
+          }
+        }
+        restored++;
+      }
+      // 8d) V13-30：用药变更史（按 id 去重；本机已有则不覆盖，避免回滚已有记录）
+      for (final c in _rows(data['medicationChanges'])) {
+        final id = _str(c['id']);
+        if (id == null || await _exists(txn, 'medication_changes', id)) {
+          continue;
+        }
+        await txn.insert('medication_changes', {
+          'id': id,
+          'change_date': _str(c['change_date'] ?? c['changeDate']) ?? '',
+          'drug': _str(c['drug']) ?? '',
+          'change_type': _str(c['change_type'] ?? c['changeType']) ?? '',
+          'before_text': _str(c['before_text'] ?? c['beforeText']),
+          'after_text': _str(c['after_text'] ?? c['afterText']),
+          'reason': _str(c['reason']),
+          'source': _str(c['source']),
+          'medication_id': _str(c['medication_id'] ?? c['medicationId']),
+          'note': _str(c['note']),
+          'legacy_code': _str(c['legacy_code'] ?? c['legacyCode']),
+          'created_at': _str(c['created_at'] ?? c['createdAt']) ??
+              DateTime.now().toIso8601String(),
+        });
+        restored++;
+      }
+      // 8e) V13-37：待办中心（按去重键幂等；本机已有同键则不覆盖，保留完成状态）
+      for (final t in _rows(data['todos'])) {
+        final key = _str(t['dedupe_key'] ?? t['dedupeKey']);
+        if (key == null || key.isEmpty) continue;
+        final existing = await txn.query(
+          TodoRepository.table,
+          where: 'dedupe_key = ?',
+          whereArgs: [key],
+          limit: 1,
+        );
+        if (existing.isNotEmpty) continue;
+        await txn.insert(TodoRepository.table, {
+          'id': _str(t['id']) ?? const Uuid().v4(),
+          'rule_code': _str(t['rule_code'] ?? t['ruleCode']) ?? '',
+          'dedupe_key': key,
+          'title': _str(t['title']) ?? '',
+          'detail': _str(t['detail']),
+          'evidence': _str(t['evidence']),
+          'level': _str(t['level']) ?? 'info',
+          'status': _str(t['status']) ?? 'pending',
+          'note': _str(t['note']),
+          'created_at': _str(t['created_at'] ?? t['createdAt']) ??
+              DateTime.now().toIso8601String(),
+          'completed_at': _str(t['completed_at'] ?? t['completedAt']),
+        });
+        restored++;
+      }
       // 9) 饮食 / 药物评价
       for (final f in _rows(data['foodLogs'])) {
         final id = _str(f['id']) ?? const Uuid().v4();
@@ -392,6 +622,7 @@ class BackupService {
     required String nonce,
     required String mac,
     String? salt,
+
     /// 换机恢复：旧设备的 appUserId（历史无盐快照仍按它派生）
     String? sourceAppUserId,
   }) async {

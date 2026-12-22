@@ -4,11 +4,7 @@ import { CurrentUser } from "../../auth/current-user.decorator";
 import { RequireScope } from "../../auth/scope.guard";
 import type { JwtUser } from "../../auth/types";
 import { listProtocols } from "./injection.protocols";
-import {
-  CreateInjectionDto,
-  GenerateScheduleInput,
-  InjectionService,
-} from "./injection.service";
+import { CreateInjectionDto, GenerateScheduleInput, InjectionService } from "./injection.service";
 
 @ApiTags("injection")
 @ApiBearerAuth()
@@ -34,11 +30,7 @@ export class InjectionController {
     @Query("patientId") patientId?: string,
     @Query("withinDays") withinDays?: string,
   ) {
-    return this.injections.upcoming(
-      user.userId,
-      patientId,
-      withinDays ? Number(withinDays) : 30,
-    );
+    return this.injections.upcoming(user.userId, patientId, withinDays ? Number(withinDays) : 30);
   }
 
   /** 按协议生成完整排期 */
@@ -52,12 +44,22 @@ export class InjectionController {
     return this.injections.create(user.userId, dto);
   }
 
-  /** 记录实际注射并顺延后续计划 */
+  /**
+   * 记录实际注射（V13-35）：实际日期只记录并算偏差；
+   * 顺延后续计划默认关闭，需 rescheduleDelay=true 且 rescheduleConfirmed=true。
+   */
   @Post(":id/complete")
   complete(
     @CurrentUser() user: JwtUser,
     @Param("id") id: string,
-    @Body() body: { actualDate?: string; rescheduleDelay?: boolean },
+    @Body()
+    body: {
+      actualDate?: string;
+      rescheduleDelay?: boolean;
+      rescheduleConfirmed?: boolean;
+      deviationReason?: string;
+      deviationNote?: string;
+    },
   ) {
     return this.injections.complete(user.userId, id, body);
   }

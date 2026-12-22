@@ -144,7 +144,8 @@ class _DrugReviewPageState extends State<DrugReviewPage> {
       seSideEffect: _se,
       sideEffectTypes: _seTypes.toList(),
       stillUsing: _stillUsing,
-      comment: _commentCtrl.text.trim().isEmpty ? null : _commentCtrl.text.trim(),
+      comment:
+          _commentCtrl.text.trim().isEmpty ? null : _commentCtrl.text.trim(),
     );
     // D2.5：上传 payload 仅白名单（本地保存完整，上云走白名单）
     drugReviewUploadPayload(review);
@@ -187,187 +188,199 @@ class _DrugReviewPageState extends State<DrugReviewPage> {
                   onRetry: _load,
                 )
               : ListView(
-              padding: const EdgeInsets.all(20),
-              children: [
-                Text(
-                  '主观评价仅供病友参考，不替代医生建议。不含检验值/病历。',
-                  style: TextStyle(fontSize: 12, color: context.ibd.textSecondary),
-                ),
-                const SizedBox(height: 12),
-                const Text('写下我的评价',
-                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-                const SizedBox(height: 8),
-                Autocomplete<String>(
-                  optionsBuilder: (v) => _drugNames.where(
-                    (e) => e.contains(v.text),
-                  ),
-                  onSelected: (v) => _drugCtrl.text = v,
-                  fieldViewBuilder: (context, c, focus, _) {
-                    c.text = _drugCtrl.text;
-                    return TextField(
-                      controller: c,
-                      focusNode: focus,
+                  padding: const EdgeInsets.all(20),
+                  children: [
+                    Text(
+                      '主观评价仅供病友参考，不替代医生意见。不含检验值/病历。',
+                      style: TextStyle(
+                          fontSize: 12, color: context.ibd.textSecondary),
+                    ),
+                    const SizedBox(height: 12),
+                    const Text('写下我的评价',
+                        style: TextStyle(
+                            fontWeight: FontWeight.w700, fontSize: 16)),
+                    const SizedBox(height: 8),
+                    Autocomplete<String>(
+                      optionsBuilder: (v) => _drugNames.where(
+                        (e) => e.contains(v.text),
+                      ),
+                      onSelected: (v) => _drugCtrl.text = v,
+                      fieldViewBuilder: (context, c, focus, _) {
+                        c.text = _drugCtrl.text;
+                        return TextField(
+                          controller: c,
+                          focusNode: focus,
+                          decoration: const InputDecoration(
+                            labelText: '药品名称',
+                            border: OutlineInputBorder(),
+                            isDense: true,
+                          ),
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 8),
+                    Row(children: [
+                      const Text('IBD 类型 '),
+                      ChoiceChip(
+                        label: const Text('克罗恩'),
+                        selected: _ibdType == 'CD',
+                        onSelected: (_) => setState(() => _ibdType = 'CD'),
+                      ),
+                      const SizedBox(width: 6),
+                      ChoiceChip(
+                        label: const Text('溃疡性结肠炎'),
+                        selected: _ibdType == 'UC',
+                        onSelected: (_) => setState(() => _ibdType = 'UC'),
+                      ),
+                    ]),
+                    const SizedBox(height: 8),
+                    Text('整体疗效 $_efficacy 星'),
+                    Slider(
+                      value: _efficacy.toDouble(),
+                      min: 1,
+                      max: 5,
+                      divisions: 4,
+                      label: '$_efficacy',
+                      onChanged: (v) => setState(() => _efficacy = v.round()),
+                    ),
+                    Text('副作用严重程度 ${['无', '轻', '中', '重'][_se]}'),
+                    Slider(
+                      value: _se.toDouble(),
+                      min: 0,
+                      max: 3,
+                      divisions: 3,
+                      label: ['无', '轻', '中', '重'][_se],
+                      onChanged: (v) => setState(() => _se = v.round()),
+                    ),
+                    Wrap(
+                      spacing: 6,
+                      children: [
+                        for (final t in kSideEffectTypes)
+                          FilterChip(
+                            label:
+                                Text(t, style: const TextStyle(fontSize: 12)),
+                            selected: _seTypes.contains(t),
+                            onSelected: (sel) => setState(() {
+                              if (sel) {
+                                _seTypes.add(t);
+                              } else {
+                                _seTypes.remove(t);
+                              }
+                            }),
+                          ),
+                      ],
+                    ),
+                    SwitchListTile(
+                      dense: true,
+                      title: const Text('是否仍在使用'),
+                      value: _stillUsing,
+                      onChanged: (v) => setState(() => _stillUsing = v),
+                    ),
+                    TextField(
+                      controller: _commentCtrl,
+                      maxLines: 2,
                       decoration: const InputDecoration(
-                        labelText: '药品名称',
+                        labelText: '文字评价（可选，勿写病历）',
                         border: OutlineInputBorder(),
                         isDense: true,
                       ),
-                    );
-                  },
-                ),
-                const SizedBox(height: 8),
-                Row(children: [
-                  const Text('IBD 类型 '),
-                  ChoiceChip(
-                    label: const Text('克罗恩'),
-                    selected: _ibdType == 'CD',
-                    onSelected: (_) => setState(() => _ibdType = 'CD'),
-                  ),
-                  const SizedBox(width: 6),
-                  ChoiceChip(
-                    label: const Text('溃疡性结肠炎'),
-                    selected: _ibdType == 'UC',
-                    onSelected: (_) => setState(() => _ibdType = 'UC'),
-                  ),
-                ]),
-                const SizedBox(height: 8),
-                Text('整体疗效 $_efficacy 星'),
-                Slider(
-                  value: _efficacy.toDouble(),
-                  min: 1,
-                  max: 5,
-                  divisions: 4,
-                  label: '$_efficacy',
-                  onChanged: (v) => setState(() => _efficacy = v.round()),
-                ),
-                Text('副作用严重程度 ${['无', '轻', '中', '重'][_se]}'),
-                Slider(
-                  value: _se.toDouble(),
-                  min: 0,
-                  max: 3,
-                  divisions: 3,
-                  label: ['无', '轻', '中', '重'][_se],
-                  onChanged: (v) => setState(() => _se = v.round()),
-                ),
-                Wrap(
-                  spacing: 6,
-                  children: [
-                    for (final t in kSideEffectTypes)
-                      FilterChip(
-                        label: Text(t, style: const TextStyle(fontSize: 12)),
-                        selected: _seTypes.contains(t),
-                        onSelected: (sel) => setState(() {
-                          if (sel) {
-                            _seTypes.add(t);
-                          } else {
-                            _seTypes.remove(t);
-                          }
-                        }),
+                    ),
+                    const SizedBox(height: 8),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton(
+                        onPressed: _save,
+                        child: const Text('保存评价'),
                       ),
-                  ],
-                ),
-                SwitchListTile(
-                  dense: true,
-                  title: const Text('是否仍在使用'),
-                  value: _stillUsing,
-                  onChanged: (v) => setState(() => _stillUsing = v),
-                ),
-                TextField(
-                  controller: _commentCtrl,
-                  maxLines: 2,
-                  decoration: const InputDecoration(
-                    labelText: '文字评价（可选，勿写病历）',
-                    border: OutlineInputBorder(),
-                    isDense: true,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton(
-                    onPressed: _save,
-                    child: const Text('保存评价'),
-                  ),
-                ),
-                const SizedBox(height: 20),
-                const Text('社区聚合（需联网）',
-                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _searchCtrl,
-                        decoration: const InputDecoration(
-                          labelText: '查药品社区评价',
-                          border: OutlineInputBorder(),
-                          isDense: true,
+                    ),
+                    const SizedBox(height: 20),
+                    const Text('社区聚合（需联网）',
+                        style: TextStyle(
+                            fontWeight: FontWeight.w700, fontSize: 16)),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: _searchCtrl,
+                            decoration: const InputDecoration(
+                              labelText: '查药品社区评价',
+                              border: OutlineInputBorder(),
+                              isDense: true,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        OutlinedButton(
+                          // 主题里 OutlinedButton 的 minimumSize 是 Size.fromHeight(48)
+                          // ＝ 无限最小宽度；放进 Row（横向无界）会让整页布局失败。
+                          // 这里显式覆盖为有限尺寸（U14 根因）。
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size(64, 44),
+                          ),
+                          onPressed: () =>
+                              _loadSummary(_searchCtrl.text.trim()),
+                          child: const Text('查询'),
+                        ),
+                      ],
+                    ),
+                    if (_summary != null)
+                      Card(
+                        child: ListTile(
+                          title: Text(
+                            '${_summary!['drugName']} · 均分 ${_summary!['avgEfficacy']}'
+                            '（${_summary!['count']} 条）',
+                          ),
+                          subtitle: Text(
+                            '副作用分布：${(_summary!['seDist'] as List?)?.join('/') ?? '—'}',
+                          ),
                         ),
                       ),
+                    const SizedBox(height: 20),
+                    const Text('我的评价',
+                        style: TextStyle(
+                            fontWeight: FontWeight.w700, fontSize: 16)),
+                    const SizedBox(height: 8),
+                    if (_rows.isEmpty)
+                      Text('暂无评价',
+                          style: TextStyle(color: context.ibd.textSecondary)),
+                    ..._rows.map((r) {
+                      return Card(
+                        child: ListTile(
+                          dense: true,
+                          title: Text(
+                            '${r['drug_name']} · ${r['efficacy']} 星',
+                          ),
+                          subtitle: Text(
+                            '${r['ibd_type'] ?? ''} · 副作用'
+                            '${[
+                              '无',
+                              '轻',
+                              '中',
+                              '重'
+                            ][(r['se_side_effect'] as num?)?.toInt() ?? 0]}'
+                            '${r['comment'] == null ? '' : ' · ${r['comment']}'}',
+                          ),
+                          trailing: IconButton(
+                            icon: const Icon(Icons.delete_outline, size: 20),
+                            onPressed: () async {
+                              await _repo.delete('${r['id']}');
+                              await _load();
+                            },
+                          ),
+                        ),
+                      );
+                    }),
+                    const SizedBox(height: 12),
+                    Text(
+                      '社区聚合需联网并由服务端统计；本页先展示「我的评价」。',
+                      style: TextStyle(
+                          fontSize: 12, color: context.ibd.textSecondary),
                     ),
-                    const SizedBox(width: 8),
-                    OutlinedButton(
-                      // 主题里 OutlinedButton 的 minimumSize 是 Size.fromHeight(48)
-                      // ＝ 无限最小宽度；放进 Row（横向无界）会让整页布局失败。
-                      // 这里显式覆盖为有限尺寸（U14 根因）。
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size(64, 44),
-                      ),
-                      onPressed: () => _loadSummary(_searchCtrl.text.trim()),
-                      child: const Text('查询'),
-                    ),
+                    // T7：非诊断/非治疗声明
+                    const DisclaimerFooter(),
                   ],
                 ),
-                if (_summary != null)
-                  Card(
-                    child: ListTile(
-                      title: Text(
-                        '${_summary!['drugName']} · 均分 ${_summary!['avgEfficacy']}'
-                        '（${_summary!['count']} 条）',
-                      ),
-                      subtitle: Text(
-                        '副作用分布：${(_summary!['seDist'] as List?)?.join('/') ?? '—'}',
-                      ),
-                    ),
-                  ),
-                const SizedBox(height: 20),
-                const Text('我的评价',
-                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-                const SizedBox(height: 8),
-                if (_rows.isEmpty)
-                  Text('暂无评价',
-                      style: TextStyle(color: context.ibd.textSecondary)),
-                ..._rows.map((r) {
-                  return Card(
-                    child: ListTile(
-                      dense: true,
-                      title: Text(
-                        '${r['drug_name']} · ${r['efficacy']} 星',
-                      ),
-                      subtitle: Text(
-                        '${r['ibd_type'] ?? ''} · 副作用'
-                        '${['无', '轻', '中', '重'][(r['se_side_effect'] as num?)?.toInt() ?? 0]}'
-                        '${r['comment'] == null ? '' : ' · ${r['comment']}'}',
-                      ),
-                      trailing: IconButton(
-                        icon: const Icon(Icons.delete_outline, size: 20),
-                        onPressed: () async {
-                          await _repo.delete('${r['id']}');
-                          await _load();
-                        },
-                      ),
-                    ),
-                  );
-                }),
-                const SizedBox(height: 12),
-                Text(
-                  '社区聚合需联网并由服务端统计；本页先展示「我的评价」。',
-                  style: TextStyle(fontSize: 12, color: context.ibd.textSecondary),
-                ),
-                // T7：非诊断/非治疗声明
-                const DisclaimerFooter(),
-              ],
-            ),
     );
   }
 }

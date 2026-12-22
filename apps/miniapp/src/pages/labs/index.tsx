@@ -38,7 +38,8 @@ export default function Labs() {
   }, []);
 
   useEffect(() => {
-    load();
+    // load() 内部已 try/catch 并把失败写入 err 状态，这里显式标记为有意不等待。
+    void load();
   }, [load]);
 
   return (

@@ -7,14 +7,12 @@ import { Queue, QueueEvents } from "bullmq";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
-import { fileURLToPath } from "node:url";
 import { setTimeout as sleep } from "node:timers/promises";
 
 // 复用编译后的 local-storage 太麻烦，这里内联最小 put
 import { mkdirSync, writeFileSync, existsSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 
-const __dirname = dirname(fileURLToPath(import.meta.url));
 const url = process.env.REDIS_URL ?? "redis://127.0.0.1:6379";
 const queueName = process.env.PARSE_QUEUE ?? "parse";
 const jobId = `store_${Date.now()}`;

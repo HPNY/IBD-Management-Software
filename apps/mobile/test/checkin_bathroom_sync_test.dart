@@ -42,7 +42,11 @@ Future<Database> _openTestDb() async {
             night_wakes INTEGER,
             stress_level INTEGER,
             stress_source TEXT,
-            data_flags INTEGER NOT NULL DEFAULT 0
+            data_flags INTEGER NOT NULL DEFAULT 0,
+            weight_kg REAL,
+            fever_c REAL,
+            flare_flag INTEGER,
+            nocturnal_symptom INTEGER
           )
         ''');
         await db.execute('''
@@ -99,8 +103,7 @@ void main() {
   test('v5 迁移列存在：打卡紧迫感/黏液/排便次数 + 细表 source', () async {
     final symptomCols = await db.rawQuery('PRAGMA table_info(symptom_diaries)');
     final bathCols = await db.rawQuery('PRAGMA table_info(bathroom_records)');
-    final symptomNames =
-        symptomCols.map((c) => '${c['name']}').toSet();
+    final symptomNames = symptomCols.map((c) => '${c['name']}').toSet();
     final bathNames = bathCols.map((c) => '${c['name']}').toSet();
 
     expect(symptomNames, containsAll(['urgency', 'mucus', 'bowel_count']));

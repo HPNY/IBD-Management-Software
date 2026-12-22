@@ -49,6 +49,10 @@ class FakeSymptomRepository extends SymptomRepository {
     int? nightWakes,
     int? stressLevel,
     String? stressSource,
+    double? weightKg,
+    double? feverC,
+    bool? flareFlag,
+    bool? nocturnalSymptom,
   }) async {
     store.symptoms[date] = {
       'id': 'sym-$date',
@@ -74,6 +78,11 @@ class FakeSymptomRepository extends SymptomRepository {
       'night_wakes': nightWakes,
       'stress_level': stressLevel,
       'stress_source': stressSource,
+      'weight_kg': weightKg,
+      'fever_c': feverC,
+      'flare_flag': flareFlag == null ? null : (flareFlag ? 1 : 0),
+      'nocturnal_symptom':
+          nocturnalSymptom == null ? null : (nocturnalSymptom ? 1 : 0),
     };
 
     // P0-3：打卡不再自动写入排便细表（与生产实现一致）。
@@ -125,9 +134,8 @@ class FakeBathroomRepository extends BathroomRepository {
 
   @override
   Future<List<Map<String, dynamic>>> listAll() async {
-    final rows = store.bathrooms
-        .map((r) => Map<String, dynamic>.from(r))
-        .toList();
+    final rows =
+        store.bathrooms.map((r) => Map<String, dynamic>.from(r)).toList();
     rows.sort((a, b) {
       final byDate = ('${b['date']}').compareTo('${a['date']}');
       if (byDate != 0) return byDate;

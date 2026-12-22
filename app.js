@@ -21,7 +21,14 @@ const DEFAULT_PANELS = [
     title: "IBD 核心",
     subtitle: "炎症 · 贫血 · 营养",
     items: [
-      { nameNorm: "超敏C反应蛋白", nameRaw: "hs-CRP", unit: "mg/L", refMin: null, refMax: 5.0, sort: 1 },
+      {
+        nameNorm: "超敏C反应蛋白",
+        nameRaw: "hs-CRP",
+        unit: "mg/L",
+        refMin: null,
+        refMax: 5.0,
+        sort: 1,
+      },
       { nameNorm: "血沉", nameRaw: "ESR", unit: "mm/h", refMin: null, refMax: 15, sort: 2 },
       { nameNorm: "粪便钙卫蛋白", nameRaw: "FC", unit: "μg/g", refMin: null, refMax: 200, sort: 3 },
       { nameNorm: "淋巴细胞", nameRaw: "LYM", unit: "10^9/L", refMin: 1.1, refMax: 3.2, sort: 4 },
@@ -36,7 +43,14 @@ const DEFAULT_PANELS = [
     subtitle: "五分类常用项",
     items: [
       { nameNorm: "白细胞计数", nameRaw: "WBC", unit: "10^9/L", refMin: 3.5, refMax: 9.5, sort: 1 },
-      { nameNorm: "中性粒细胞", nameRaw: "NEUT", unit: "10^9/L", refMin: 1.8, refMax: 6.3, sort: 2 },
+      {
+        nameNorm: "中性粒细胞",
+        nameRaw: "NEUT",
+        unit: "10^9/L",
+        refMin: 1.8,
+        refMax: 6.3,
+        sort: 2,
+      },
       { nameNorm: "淋巴细胞", nameRaw: "LYM", unit: "10^9/L", refMin: 1.1, refMax: 3.2, sort: 3 },
       { nameNorm: "血红蛋白", nameRaw: "Hb", unit: "g/L", refMin: 130, refMax: 175, sort: 4 },
       { nameNorm: "血小板计数", nameRaw: "PLT", unit: "10^9/L", refMin: 125, refMax: 350, sort: 5 },
@@ -48,7 +62,14 @@ const DEFAULT_PANELS = [
     title: "炎症指标",
     subtitle: "CRP / 血沉 / 钙卫蛋白",
     items: [
-      { nameNorm: "超敏C反应蛋白", nameRaw: "hs-CRP", unit: "mg/L", refMin: null, refMax: 5.0, sort: 1 },
+      {
+        nameNorm: "超敏C反应蛋白",
+        nameRaw: "hs-CRP",
+        unit: "mg/L",
+        refMin: null,
+        refMax: 5.0,
+        sort: 1,
+      },
       { nameNorm: "C反应蛋白", nameRaw: "CRP", unit: "mg/L", refMin: null, refMax: 8.0, sort: 2 },
       { nameNorm: "血沉", nameRaw: "ESR", unit: "mm/h", refMin: null, refMax: 15, sort: 3 },
       { nameNorm: "粪便钙卫蛋白", nameRaw: "FC", unit: "μg/g", refMin: null, refMax: 200, sort: 4 },
@@ -60,12 +81,40 @@ const DEFAULT_PANELS = [
     title: "肝功能",
     subtitle: "转氨酶 · 胆红素 · 蛋白",
     items: [
-      { nameNorm: "丙氨酸氨基转移酶", nameRaw: "ALT", unit: "U/L", refMin: null, refMax: 40, sort: 1 },
-      { nameNorm: "天门冬氨酸氨基转移酶", nameRaw: "AST", unit: "U/L", refMin: null, refMax: 40, sort: 2 },
+      {
+        nameNorm: "丙氨酸氨基转移酶",
+        nameRaw: "ALT",
+        unit: "U/L",
+        refMin: null,
+        refMax: 40,
+        sort: 1,
+      },
+      {
+        nameNorm: "天门冬氨酸氨基转移酶",
+        nameRaw: "AST",
+        unit: "U/L",
+        refMin: null,
+        refMax: 40,
+        sort: 2,
+      },
       { nameNorm: "白蛋白", nameRaw: "ALB", unit: "g/L", refMin: 40, refMax: 55, sort: 3 },
       { nameNorm: "总胆红素", nameRaw: "TBIL", unit: "μmol/L", refMin: 3.4, refMax: 20.5, sort: 4 },
-      { nameNorm: "直接胆红素", nameRaw: "DBIL", unit: "μmol/L", refMin: null, refMax: 6.8, sort: 5 },
-      { nameNorm: "γ-谷氨酰转肽酶", nameRaw: "GGT", unit: "U/L", refMin: null, refMax: 50, sort: 6 },
+      {
+        nameNorm: "直接胆红素",
+        nameRaw: "DBIL",
+        unit: "μmol/L",
+        refMin: null,
+        refMax: 6.8,
+        sort: 5,
+      },
+      {
+        nameNorm: "γ-谷氨酰转肽酶",
+        nameRaw: "GGT",
+        unit: "U/L",
+        refMin: null,
+        refMax: 50,
+        sort: 6,
+      },
       { nameNorm: "碱性磷酸酶", nameRaw: "ALP", unit: "U/L", refMin: 45, refMax: 125, sort: 7 },
     ],
   },
@@ -77,7 +126,14 @@ const DEFAULT_PANELS = [
       { nameNorm: "尿酸", nameRaw: "UA", unit: "μmol/L", refMin: 208, refMax: 428, sort: 1 },
       { nameNorm: "肌酐", nameRaw: "Cr", unit: "μmol/L", refMin: 41, refMax: 81, sort: 2 },
       { nameNorm: "尿素氮", nameRaw: "BUN", unit: "mmol/L", refMin: 2.9, refMax: 8.2, sort: 3 },
-      { nameNorm: "估算肾小球滤过率", nameRaw: "eGFR", unit: "mL/min", refMin: 90, refMax: null, sort: 4 },
+      {
+        nameNorm: "估算肾小球滤过率",
+        nameRaw: "eGFR",
+        unit: "mL/min",
+        refMin: 90,
+        refMax: null,
+        sort: 4,
+      },
       { nameNorm: "钾", nameRaw: "K", unit: "mmol/L", refMin: 3.5, refMax: 5.3, sort: 5 },
       { nameNorm: "钠", nameRaw: "Na", unit: "mmol/L", refMin: 137, refMax: 147, sort: 6 },
       { nameNorm: "钙", nameRaw: "Ca", unit: "mmol/L", refMin: 2.11, refMax: 2.52, sort: 7 },
@@ -89,7 +145,14 @@ const DEFAULT_PANELS = [
     subtitle: "铁代谢 · 维生素",
     items: [
       { nameNorm: "血红蛋白", nameRaw: "Hb", unit: "g/L", refMin: 130, refMax: 175, sort: 1 },
-      { nameNorm: "血清铁蛋白", nameRaw: "Ferritin", unit: "μg/L", refMin: 30, refMax: 400, sort: 2 },
+      {
+        nameNorm: "血清铁蛋白",
+        nameRaw: "Ferritin",
+        unit: "μg/L",
+        refMin: 30,
+        refMax: 400,
+        sort: 2,
+      },
       { nameNorm: "维生素B12", nameRaw: "VB12", unit: "pmol/L", refMin: 145, refMax: 569, sort: 3 },
       { nameNorm: "叶酸", nameRaw: "Folate", unit: "nmol/L", refMin: 7.0, refMax: 46.4, sort: 4 },
       { nameNorm: "白蛋白", nameRaw: "ALB", unit: "g/L", refMin: 40, refMax: 55, sort: 5 },
@@ -120,7 +183,7 @@ function load() {
         return;
       }
     }
-  } catch (_) {
+  } catch {
     /* fall through to defaults */
   }
   state.panels = deepClone(DEFAULT_PANELS);
@@ -149,7 +212,8 @@ function normalizeItem(it, ii) {
   };
   return {
     nameNorm: String(it.nameNorm || it.name_norm || "").trim() || "未命名",
-    nameRaw: it.nameRaw != null || it.name_raw != null ? String(it.nameRaw ?? it.name_raw ?? "") : "",
+    nameRaw:
+      it.nameRaw != null || it.name_raw != null ? String(it.nameRaw ?? it.name_raw ?? "") : "",
     unit: String(it.unit || ""),
     refMin: num(it.refMin ?? it.ref_min),
     refMax: num(it.refMax ?? it.ref_max),
@@ -208,9 +272,7 @@ function updateDirtyFlag() {
   if (el) {
     el.textContent = dirty ? "未保存" : "已保存";
     el.dataset.state = dirty ? "dirty" : "clean";
-    el.title = dirty
-      ? "有修改尚未写入浏览器本地存储，点「保存」或 Ctrl+S"
-      : "已写入浏览器本地存储";
+    el.title = dirty ? "有修改尚未写入浏览器本地存储，点「保存」或 Ctrl+S" : "已写入浏览器本地存储";
   }
   document.title = `${dirty ? "• " : ""}IBDers · 检验套餐模板维护`;
 }
@@ -247,14 +309,6 @@ function undo() {
   markDirty();
   renderAll();
   toast("已撤销");
-}
-
-function fmtRef(item) {
-  const { refMin: min, refMax: max } = item;
-  if (min != null && max != null) return `${min}–${max}`;
-  if (max != null) return `<${max}`;
-  if (min != null) return `>${min}`;
-  return "—";
 }
 
 function renderPanelList() {
@@ -449,7 +503,14 @@ function renderItemEditor(panel) {
   const root = document.getElementById("item-editor");
   const isNew = editingItemIndex == null;
   const item = isNew
-    ? { nameNorm: "", nameRaw: "", unit: "", refMin: null, refMax: null, sort: panel.items.length + 1 }
+    ? {
+        nameNorm: "",
+        nameRaw: "",
+        unit: "",
+        refMin: null,
+        refMax: null,
+        sort: panel.items.length + 1,
+      }
     : panel.items[editingItemIndex];
   if (!item) {
     root.innerHTML = "";

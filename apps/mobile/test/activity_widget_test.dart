@@ -66,7 +66,11 @@ class _FakeExamRepo extends ExamRepository {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  Future<void> pumpWithIdentity(WidgetTester tester, Widget child) async {
+  Future<void> pumpWithIdentity(
+    WidgetTester tester,
+    Widget child, {
+    List<Map<String, dynamic>> recheckRows = const [],
+  }) async {
     SharedPreferences.setMockInitialValues({});
     final identity = LocalIdentity();
     await identity.load();
@@ -90,6 +94,47 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
   }
+
+  testWidgets('R14-09：首页显示复查倒计时，无复查提醒时不显示该行', (tester) async {
+    final soon = DateTime.now().add(const Duration(days: 3));
+    final iso =
+        '${soon.year.toString().padLeft(4, '0')}-${soon.month.toString().padLeft(2, '0')}-${soon.day.toString().padLeft(2, '0')}';
+    await pumpWithIdentity(
+      tester,
+      DashboardTab(
+        onOpen: (_) {},
+        injRepo: _FakeInjectionRepo(const []),
+        labRepo: _FakeLabRepo(const []),
+        medRepo: _FakeMedRepo(const []),
+        symptomRepo: _FakeSymptomRepo(),
+        followups: () async => [
+          {
+            'id': 'f1',
+            'date': iso,
+            'hour': 9,
+            'items': ['肠镜']
+          },
+        ],
+      ),
+    );
+    expect(find.textContaining('复查倒计时'), findsOneWidget);
+    expect(find.textContaining('肠镜'), findsOneWidget);
+
+    // 换 key 强制重建 State，避免复用上一个实例的倒计时文案。
+    await pumpWithIdentity(
+      tester,
+      DashboardTab(
+        key: UniqueKey(),
+        onOpen: (_) {},
+        injRepo: _FakeInjectionRepo(const []),
+        labRepo: _FakeLabRepo(const []),
+        medRepo: _FakeMedRepo(const []),
+        symptomRepo: _FakeSymptomRepo(),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.textContaining('复查倒计时'), findsNothing);
+  });
 
   testWidgets('首页疾病活动度卡可渲染', (tester) async {
     final soon = DateTime.now().add(const Duration(days: 2));
@@ -117,7 +162,12 @@ void main() {
           },
         ]),
         medRepo: _FakeMedRepo([
-          {'drugName': '美沙拉嗪', 'dosage': '1g', 'frequency': 'bid', 'status': 'active'},
+          {
+            'drugName': '美沙拉嗪',
+            'dosage': '1g',
+            'frequency': 'bid',
+            'status': 'active'
+          },
         ]),
         symptomRepo: _FakeSymptomRepo(),
       ),
@@ -145,7 +195,12 @@ void main() {
           },
         ]),
         medRepo: _FakeMedRepo([
-          {'drugName': '阿达木单抗', 'dosage': '40mg', 'frequency': 'q2w', 'status': 'active'},
+          {
+            'drugName': '阿达木单抗',
+            'dosage': '40mg',
+            'frequency': 'q2w',
+            'status': 'active'
+          },
         ]),
         injRepo: _FakeInjectionRepo([
           {
@@ -176,11 +231,20 @@ void main() {
 
     expect(find.text('疾病活动度'), findsOneWidget);
     expect(find.text('炎症三联状态灯'), findsOneWidget);
-    expect(find.text('Limberg 分级趋势（超声）'), findsOneWidget);
+    // V13-13：Limberg 不再单列趋势卡，归入「超声综合评估」分组。
+    expect(find.text('超声综合评估'), findsOneWidget);
+    expect(find.text('Limberg 血流分级（0–3 / I–IV）'), findsOneWidget);
+    expect(find.text('IBUS-SAS（原文 / 数值）'), findsOneWidget);
+    expect(find.text('Limberg 分级趋势（超声）'), findsNothing);
     expect(find.text('SES-CD 评分趋势（内镜）'), findsOneWidget);
-    expect(find.text('II'), findsWidgets);
-    expect(find.text('8'), findsWidgets);
+    // V13-12：值改为「原文 / 数值 · 分段」，文案变长但语义不变。
+    expect(find.text('Limberg II'), findsWidgets);
+    expect(find.textContaining('8 ·'), findsWidgets);
     expect(find.text('当前用药方案'), findsOneWidget);
     expect(find.textContaining('还有'), findsOneWidget);
+    // V13-39：不得对 Limberg 单独下「好转/加重」结论；SES-CD 必须带文献分段。
+    expect(find.textContaining('Limberg 好转'), findsNothing);
+    expect(find.textContaining('Limberg 加重'), findsNothing);
+    expect(find.textContaining('7–15 中度'), findsWidgets);
   });
 }

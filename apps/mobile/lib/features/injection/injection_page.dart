@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../../core/db/repositories.dart';
 import '../../core/injection/drug_catalog.dart';
+import '../../core/injection/injection_schedule.dart';
 import '../../core/notify/reminder_scheduler.dart';
+import 'injection_schedule_ui.dart';
 import '../../core/ui/theme.dart';
 
 /// 注射排期：两级药品 + 起始日 + 间隔（天/周）+ 日历标注
@@ -23,12 +25,25 @@ class _InjectionPageState extends State<InjectionPage> {
   String _categoryKey = kDrugCatalog.first.key;
   String _brand = kDrugCatalog.first.brands.first.brand;
   String _unit = 'weeks';
-  DateTime _calendarMonth = DateTime(DateTime.now().year, DateTime.now().month, 1);
+  DateTime _calendarMonth =
+      DateTime(DateTime.now().year, DateTime.now().month, 1);
   Set<String> _plannedIso = {};
   List<Map<String, dynamic>> _rows = [];
   bool _busy = false;
   bool _startEdited = false;
   String? _error;
+
+  /// V13-20：下次注射以医嘱/预约为准（预约优先，8 周仅参考）。
+  NextInjection? get _next => resolveNextInjection(_rows);
+
+  Map<String, dynamic>? get _nextPendingRow {
+    final pending = _rows
+        .where((r) => (r['actual_date'] ?? '').toString().trim().isEmpty)
+        .toList()
+      ..sort(
+          (a, b) => '${a['planned_date']}'.compareTo('${b['planned_date']}'));
+    return pending.isEmpty ? null : pending.first;
+  }
 
   @override
   void initState() {
@@ -122,8 +137,7 @@ class _InjectionPageState extends State<InjectionPage> {
       final existing = await _repo.listAll();
       if (!mounted) return;
       final pendingCount = existing
-          .where((r) =>
-              r['drug'] == drugLabel && r['actual_date'] == null)
+          .where((r) => r['drug'] == drugLabel && r['actual_date'] == null)
           .length;
       if (pendingCount > 0) {
         final ok = await showDialog<bool>(
@@ -195,7 +209,8 @@ class _InjectionPageState extends State<InjectionPage> {
         final last = rows.last;
         final planned = DateTime.tryParse('${last['planned_date']}');
         final today = DateTime.now();
-        final base = planned == null || planned.isBefore(today) ? today : planned;
+        final base =
+            planned == null || planned.isBefore(today) ? today : planned;
         _startCtrl.text = isoDate(base);
       }
     });
@@ -205,7 +220,49 @@ class _InjectionPageState extends State<InjectionPage> {
   }
 
   Future<void> _complete(Map<String, dynamic> row) async {
-    await _repo.complete(row['id'] as String);
+    final input = await showCompleteInjectionDialog(
+      context,
+      planned: '${row['planned_date'] ?? ''}',
+      appointment: '${row['next_appointment'] ?? ''}',
+    );
+    if (input == null) return;
+    await _repo.complete(
+      row['id'] as String,
+      actualDate: isoDay(input.actual),
+      deviationReason: input.reason,
+      deviationNote: input.note,
+    );
+    await _loadRows();
+  }
+
+  Future<void> _pickAppointment() async {
+    final row = _nextPendingRow;
+    if (row == null) {
+      setState(() => _error = '还没有未完成的注射计划，请先生成排期');
+      return;
+    }
+    final init = DateTime.tryParse('${row['next_appointment'] ?? ''}') ??
+        DateTime.tryParse('${row['planned_date'] ?? ''}') ??
+        DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: init,
+      firstDate: DateTime(2020),
+      lastDate: DateTime(2030),
+      helpText: '选择下次预约日期（医嘱优先）',
+    );
+    if (picked == null) return;
+    await _repo.setNextAppointment(
+      row['id'] as String,
+      nextAppointment: isoDay(picked),
+    );
+    await _loadRows();
+  }
+
+  Future<void> _clearAppointment() async {
+    final row = _nextPendingRow;
+    if (row == null) return;
+    await _repo.setNextAppointment(row['id'] as String, nextAppointment: '');
     await _loadRows();
   }
 
@@ -220,7 +277,9 @@ class _InjectionPageState extends State<InjectionPage> {
         automaticallyImplyLeading: !widget.embedded,
         title: const Text('注射排期'),
         actions: [
-          IconButton(onPressed: _busy ? null : _loadRows, icon: const Icon(Icons.refresh_rounded)),
+          IconButton(
+              onPressed: _busy ? null : _loadRows,
+              icon: const Icon(Icons.refresh_rounded)),
         ],
       ),
       body: RefreshIndicator(
@@ -228,6 +287,14 @@ class _InjectionPageState extends State<InjectionPage> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
           children: [
+            NextInjectionCard(
+              next: _next,
+              onPick: _busy ? null : _pickAppointment,
+              onClear: _busy || _next == null || !_next!.fromAppointment
+                  ? null
+                  : _clearAppointment,
+            ),
+            const SizedBox(height: 16),
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
@@ -286,7 +353,9 @@ class _InjectionPageState extends State<InjectionPage> {
                           (b) => DropdownMenuItem(
                             value: b.brand,
                             child: Text(
-                              b.note == null ? b.brand : '${b.brand}（${b.note}）',
+                              b.note == null
+                                  ? b.brand
+                                  : '${b.brand}（${b.note}）',
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
@@ -392,14 +461,16 @@ class _InjectionPageState extends State<InjectionPage> {
             if (_error != null)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
-                child: Text(_error!, style: TextStyle(color: context.ibd.danger)),
+                child:
+                    Text(_error!, style: TextStyle(color: context.ibd.danger)),
               ),
             const SizedBox(height: 16),
             const Text('已生成计划',
                 style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
             const SizedBox(height: 8),
             if (_rows.isEmpty)
-              Text('暂无数据，生成后在此列出', style: TextStyle(color: context.ibd.textSecondary)),
+              Text('暂无数据，生成后在此列出',
+                  style: TextStyle(color: context.ibd.textSecondary)),
             ..._rows.map((row) {
               final done = row['actual_date'] != null;
               return Card(
@@ -413,7 +484,9 @@ class _InjectionPageState extends State<InjectionPage> {
                   title: Text('${row['drug']}'),
                   subtitle: Text(
                     '计划 ${row['planned_date']}'
+                    '${(row['next_appointment'] ?? '').toString().isEmpty ? '' : ' · 预约 ${row['next_appointment']}'}'
                     '${done ? ' · 实际 ${row['actual_date']}' : ''}'
+                    '${done && row['deviation_days'] != null ? ' · 偏差 ${deviationLabel((row['deviation_days'] as num).toInt())}' : ''}'
                     ' · ${row['notes'] ?? ''}',
                   ),
                   trailing: done
@@ -433,10 +506,10 @@ class _InjectionPageState extends State<InjectionPage> {
 }
 
 TextStyle _labelOf(BuildContext context) => TextStyle(
-  fontWeight: FontWeight.w600,
-  fontSize: 13,
-  color: context.ibd.textPrimary,
-);
+      fontWeight: FontWeight.w600,
+      fontSize: 13,
+      color: context.ibd.textPrimary,
+    );
 
 class _MonthCalendar extends StatelessWidget {
   const _MonthCalendar({
@@ -474,9 +547,7 @@ class _MonthCalendar extends StatelessWidget {
           margin: const EdgeInsets.all(3),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(10),
-            color: marked
-                ? context.ibd.brandInk.withValues(alpha: 0.12)
-                : null,
+            color: marked ? context.ibd.brandInk.withValues(alpha: 0.12) : null,
             border: Border.all(
               color: isToday ? context.ibd.brandInk : Colors.transparent,
               width: 1.2,
@@ -489,8 +560,10 @@ class _MonthCalendar extends StatelessWidget {
                 '$d',
                 style: TextStyle(
                   fontSize: 12.5,
-                  fontWeight: marked || isToday ? FontWeight.w800 : FontWeight.w500,
-                  color: marked ? context.ibd.brandInk : context.ibd.textPrimary,
+                  fontWeight:
+                      marked || isToday ? FontWeight.w800 : FontWeight.w500,
+                  color:
+                      marked ? context.ibd.brandInk : context.ibd.textPrimary,
                 ),
               ),
               const SizedBox(height: 2),

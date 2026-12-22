@@ -64,6 +64,7 @@ export default tseslint.config(
   {
     files: [
       "services/api/src/**/*.ts",
+      "packages/*/src/**/*.ts",
       "apps/web/src/**/*.{ts,tsx}",
       "apps/doctor-web/src/**/*.{ts,tsx}",
       "apps/miniapp/src/**/*.{ts,tsx}",

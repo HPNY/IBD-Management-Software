@@ -2,5 +2,8 @@
   "name": "@ibd/ui-tokens",
   "version": "0.1.0",
   "private": true,
-  "description": "设计令牌占位"
+  "description": "设计令牌占位",
+  "scripts": {
+    "typecheck": "node ../../scripts/tsc-noemit.mjs --if-no-sources"
+  }
 }

@@ -2,6 +2,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
+import 'medication_schedule.dart';
 import 'push_copy.dart';
 import 'reminder_copy.dart';
 import 'reminder_prefs.dart';
@@ -84,7 +85,8 @@ class LocalNotifyService {
       DateTime.now().microsecondsSinceEpoch.remainder(0x7fffffff),
       safe.title,
       safe.body,
-      const NotificationDetails(android: _remoteAndroid, iOS: DarwinNotificationDetails()),
+      const NotificationDetails(
+          android: _remoteAndroid, iOS: DarwinNotificationDetails()),
     );
   }
 
@@ -113,8 +115,7 @@ class LocalNotifyService {
       for (final lead in injectionLeads.isEmpty
           ? ReminderPrefs.defaultInjectionLeads
           : injectionLeads) {
-        final fire =
-            injectionReminderFireTimes(planned, {lead}).first;
+        final fire = injectionReminderFireTimes(planned, {lead}).first;
         await _zoned(
           1000 + n++,
           '注射提醒',
@@ -123,17 +124,24 @@ class LocalNotifyService {
         );
       }
     }
-    // 用药（id 2000+）：每个在用药物一条每日重复（默认关，由配置开启）
+    // 用药（id 2000+）：R14-10 按每条药物的给药频次生成提醒
+    // （每日 → 系统按时刻重复；隔日 / 每周 → 未来 30 天一次性；按需不提醒）。
     if (medications.isNotEmpty) {
-      final anchor = medicationDailyAnchor(DateTime.now(), medicationHour);
-      for (var i = 0; i < medications.length; i++) {
-        await _zoned(
-          2000 + i,
-          kMedicationReminderTitle,
-          kMedicationReminderBody,
-          anchor,
-          daily: true,
-        );
+      final plans = medicationReminderPlans(
+        medications,
+        fallbackHour: medicationHour,
+      );
+      var id = 2000;
+      for (final plan in plans) {
+        for (final fire in plan.times) {
+          await _zoned(
+            id++,
+            kMedicationReminderTitle,
+            kMedicationReminderBody,
+            fire,
+            daily: plan.repeating,
+          );
+        }
       }
     }
     // 复查/自定义（id 3000+）：一次性提醒，过期条目自然跳过

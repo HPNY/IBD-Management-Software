@@ -1,5 +1,14 @@
 /// 手动录入检验：大项模板 → 自动带出小项名称/单位/参考范围。
 /// nameNorm 与趋势/发作预警使用的规范中文名保持一致。
+/// 参考区间与 FCP 分层口径集中在 core/lab/lab_reference.dart（V13-04）。
+///
+/// V13-07：指标清单以 core/lab/lab_dictionary.dart 为准，本文件只保留套餐模板。
+library;
+
+import 'lab_reference.dart';
+import 'lab_ref_source.dart';
+import 'lab_value.dart';
+
 class LabItemSpec {
   const LabItemSpec({
     required this.nameNorm,
@@ -7,31 +16,109 @@ class LabItemSpec {
     required this.unit,
     this.refMin,
     this.refMax,
+    this.referenceNote,
+    this.refSource = RefSource.mapping,
+    this.pdfRefMin,
+    this.pdfRefMax,
+    this.pdfRefText,
+    this.pdfQualitative = false,
   });
 
   final String nameNorm;
   final String? nameRaw;
   final String unit;
+
+  /// 映射表默认区间（lab_panels/lab_dictionary 常量）。V13-09 起仅作兜底。
   final double? refMin;
   final double? refMax;
 
-  String get displayRef {
-    final min = refMin;
-    final max = refMax;
-    if (min != null && max != null) return '$min–$max';
-    if (max != null) return '<$max';
-    if (min != null) return '>$min';
-    return '';
+  /// 参考区间来源/分层说明（如 FCP 三层口径），UI 原样展示。
+  final String? referenceNote;
+
+  /// 映射侧来源：mapping=有默认区间；pdf=以报告原文为准（映射表无默认区间）。
+  final RefSource refSource;
+
+  /// 报告原文给出的区间（V13-09：PDF 优先，与映射值并存）。
+  final double? pdfRefMin;
+  final double? pdfRefMax;
+  final String? pdfRefText;
+
+  /// 定性结果（阴性/阳性等）：不参与数值比较。
+  final bool pdfQualitative;
+
+  /// 是否拿到了报告原文的参考信息。
+  bool get hasPdfRef =>
+      pdfRefMin != null ||
+      pdfRefMax != null ||
+      (pdfRefText?.trim().isNotEmpty ?? false) ||
+      pdfQualitative;
+
+  /// 展示用参考范围（PDF 优先，缺失侧回退映射值）。
+  /// 定性结果不参与数值比较，两侧都为空。
+  double? get effectiveRefMin => pdfQualitative ? null : (pdfRefMin ?? refMin);
+  double? get effectiveRefMax => pdfQualitative ? null : (pdfRefMax ?? refMax);
+
+  /// 展示用来源：拿到 PDF 区间即 pdf，否则沿用映射侧声明。
+  RefSource get effectiveRefSource =>
+      (pdfRefMin != null || pdfRefMax != null) ? RefSource.pdf : refSource;
+
+  /// UI 来源标记：「报告原文」/「来自映射表」。
+  String get refSourceLabel => effectiveRefSource.label;
+
+  String get displayRef => formatRefRange(effectiveRefMin, effectiveRefMax);
+
+  /// 参考范围说明：来源 + 分层口径（如 FCP 三层）。
+  String? get refDisplayNote {
+    final parts = <String>[refSourceLabel];
+    if (referenceNote != null && referenceNote!.trim().isNotEmpty) {
+      parts.add(referenceNote!);
+    }
+    return parts.join(' · ');
   }
 
-  /// high / low / null；未填参考范围时不标注。
-  String? flagOf(double value) {
-    final max = refMax;
-    final min = refMin;
-    if (max != null && value > max) return 'high';
-    if (min != null && value < min) return 'low';
-    return null;
+  /// 挂上报告原文区间（不改动映射侧值）；原文区间为空时原样返回。
+  LabItemSpec withPdfRange(PdfRefRange pdf) {
+    if (pdf.min == null &&
+        pdf.max == null &&
+        (pdf.text?.trim().isEmpty ?? true) &&
+        !pdf.qualitative) {
+      return this;
+    }
+    return LabItemSpec(
+      nameNorm: nameNorm,
+      nameRaw: nameRaw,
+      unit: unit,
+      refMin: refMin,
+      refMax: refMax,
+      referenceNote: referenceNote,
+      refSource: refSource,
+      pdfRefMin: pdf.min,
+      pdfRefMax: pdf.max,
+      pdfRefText: pdf.text,
+      pdfQualitative: pdf.qualitative,
+    );
   }
+
+  /// high / low / null；未填参考范围时不标注（用展示值判定，PDF 优先）。
+  ///
+  /// V13-10：只对纯数值生效；定性报告项（pdfQualitative）直接返回 null。
+  String? flagOf(double value) => labNumericFlag(
+        value,
+        refMin: effectiveRefMin,
+        refMax: effectiveRefMax,
+      );
+
+  /// V13-10：按原文判定——带运算符（`>1800`）或定性（`阴性`）返回 null，
+  /// 绝不对这类值做「高于参考上限」的数值判断。
+  String? flagOfText(String text) {
+    final v = LabValue.parse(text);
+    if (!v.canCompare) return null;
+    return flagOf(v.value!);
+  }
+
+  /// V13-10：按已解析的值语义判定。
+  String? flagOfValue(LabValue value) =>
+      value.canCompare ? flagOf(value.value!) : null;
 }
 
 class LabPanel {
@@ -66,7 +153,9 @@ const List<LabPanel> kLabPanels = [
         nameNorm: '粪便钙卫蛋白',
         nameRaw: 'FC',
         unit: 'μg/g',
-        refMax: 200,
+        // 200 仅为某院报告参考上限示例（D-1），不是通用阈值/缓解线。
+        refMax: kFcpReportRefMaxExample,
+        referenceNote: kFcpRefLegendNote,
       ),
       LabItemSpec(
         nameNorm: '淋巴细胞',
@@ -169,7 +258,9 @@ const List<LabPanel> kLabPanels = [
         nameNorm: '粪便钙卫蛋白',
         nameRaw: 'FC',
         unit: 'μg/g',
-        refMax: 200,
+        // 200 仅为某院报告参考上限示例（D-1），不是通用阈值/缓解线。
+        refMax: kFcpReportRefMaxExample,
+        referenceNote: kFcpRefLegendNote,
       ),
       LabItemSpec(
         nameNorm: '降钙素原',

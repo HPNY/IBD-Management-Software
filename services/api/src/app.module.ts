@@ -6,10 +6,15 @@ import { HealthModule } from "./common/health.module";
 import { AuthModule } from "./auth/auth.module";
 import { PatientModule } from "./modules/patient/patient.module";
 import { LabModule } from "./modules/lab/lab.module";
+import { ExamModule } from "./modules/exam/exam.module";
 import { MedicationModule } from "./modules/medication/medication.module";
+import { MedicationHistoryModule } from "./modules/medication-history/medication-history.module";
+import { RecordsModule } from "./modules/records/records.module";
 import { InjectionModule } from "./modules/injection/injection.module";
 import { SymptomModule } from "./modules/symptom/symptom.module";
 import { ParseModule } from "./modules/parse/parse.module";
+import { ParseReviewModule } from "./modules/parse-review/parse-review.module";
+import { ExamParseModule } from "./modules/exam-parse/exam-parse.module";
 import { SkillModule } from "./modules/skill/skill.module";
 import { DrugReviewModule } from "./modules/drug-review/drug-review.module";
 import { GeoCommunityModule } from "./modules/geo-community/geo-community.module";
@@ -34,10 +39,15 @@ const redisUrl = process.env.REDIS_URL ?? "redis://localhost:6379";
     HealthModule,
     PatientModule,
     LabModule,
+    ExamModule,
     MedicationModule,
+    MedicationHistoryModule,
+    RecordsModule,
     InjectionModule,
     SymptomModule,
     ParseModule,
+    ParseReviewModule,
+    ExamParseModule,
     SkillModule,
     DrugReviewModule,
     GeoCommunityModule,

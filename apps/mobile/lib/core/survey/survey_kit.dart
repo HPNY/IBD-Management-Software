@@ -121,7 +121,7 @@ class SurveyKit {
     if (total <= 9) return '轻度';
     if (total <= 14) return '中度';
     if (total <= 19) return '中重度';
-    return '重度（建议尽快寻求专业评估）';
+    return '重度（请尽快寻求专业评估）';
   }
 
   static String ibdqBand(int total) {
@@ -181,8 +181,8 @@ class SurveyKit {
 
   static String sf36Band(int total) {
     if (total >= 110) return '较好（通用生活质量良好）';
-    if (total >= 72) return '一般（可关注并复诊沟通）';
-    return '较差（建议与医生讨论）';
+    if (total >= 72) return '一般（可在复诊时沟通）';
+    return '较差（可在复诊时与医生讨论）';
   }
 
   static String miniQoLBand(int total) {
@@ -241,7 +241,7 @@ class SurveyKit {
             '若某项说不清，选「一般」即可。';
       case 'SF36':
         return '请回忆「最近一个月」通用健康与生活状态（不限肠病）。'
-            '分数越高越好。同时输出标准 8 维 0–100 与简化合计，用于自管趋势；'
+            '分数越高越好。同时输出自算的 8 域 0–100（非标准分）与简化合计，用于自管趋势；'
             '非授权正式量表，临床评估请用原版 SF-36。';
       default:
         return '快速给最近的整体状态打分（1–5），约 30 秒完成。';
@@ -262,17 +262,50 @@ class SurveyKit {
 
   static int maxScore(String kind) => kind == 'PHQ9' ? 3 : 4;
 
-  /// 中文题名（避免用户只看到英文代号）
+  /// 中文题名（避免用户只看到英文代号）。
+  ///
+  /// V13-05/V13-06：不得再以标准量表名义呈现——SF-36 是本机简化版自评，
+  /// IBDQ 是自定义 10 题版本（非 SIBDQ）。
   static String kindTitle(String kind) {
     switch (kind) {
       case 'PHQ9':
         return 'PHQ-9 · 情绪自查';
       case 'IBDQ':
-        return '简版 IBDQ · 肠病生活质量';
+        return 'IBDQ · 肠道生活质量（自定义，10 题，非 SIBDQ）';
       case 'SF36':
-        return 'SF-36 · 通用生活质量';
+        return '生活质量自评（简化版，非标准 SF-36）';
       default:
         return 'Mini QoL · 快速生活评分';
+    }
+  }
+
+  /// V13-39：短标签，用于分段按钮与历史分组标题（长题名会撑爆布局）。
+  static String shortTitle(String kind) {
+    switch (kind) {
+      case 'PHQ9':
+        return 'PHQ-9';
+      case 'IBDQ':
+        return 'IBDQ 自评';
+      case 'SF36':
+        return '生活质量自评';
+      default:
+        return 'Mini QoL';
+    }
+  }
+
+  /// 量表可比性禁令（V13-05）：常驻显示在量表页，避免用户把自评结果
+  /// 当作可与文献/常模对照的标准分。返回空串表示该量表无需横幅。
+  static String comparabilityNote(String kind) {
+    switch (kind) {
+      case 'SF36':
+        return '非授权简化版：条目为改写版，域映射与锚点同标准 SF-36 不同；'
+            '无反向计分、无 PCS/MCS。不可与文献或常模的标准 SF-36 分值对照。'
+            '临床评估请使用原版 SF-36。';
+      case 'IBDQ':
+        return '非标准 SIBDQ：本量表为自定义 10 题版本，题项与计分均不等价于'
+            ' SIBDQ 原版，不可与文献或常模的标准 SIBDQ 分值对照。';
+      default:
+        return '';
     }
   }
 

@@ -1,4 +1,7 @@
 import '../db/repositories.dart';
+import '../exam/activity_score.dart';
+import '../lab/lab_dictionary.dart';
+import '../lab/lab_value.dart';
 
 /// 年度报告（PRD V1.5 G3）：汇总一年病程 + 同比 + 检查/手术汇总。
 class AnnualReportBuilder {
@@ -65,7 +68,8 @@ class AnnualReportBuilder {
 
     final allInj = await _injections.listAll();
     final injections = allInj.where((i) {
-      final d = '${i['plannedDate'] ?? i['planned_date'] ?? i['actualDate'] ?? i['actual_date'] ?? ''}';
+      final d =
+          '${i['plannedDate'] ?? i['planned_date'] ?? i['actualDate'] ?? i['actual_date'] ?? ''}';
       return d.isNotEmpty && d.compareTo(start) >= 0 && d.compareTo(end) <= 0;
     }).toList();
 
@@ -122,8 +126,7 @@ class CompareDelta {
 
   static String _sign(int v) => v > 0 ? '+$v' : '$v';
 
-  String get summary =>
-      '检验 ${_sign(labCount)} · 打卡天 ${_sign(symptomDays)} · '
+  String get summary => '检验 ${_sign(labCount)} · 打卡天 ${_sign(symptomDays)} · '
       '注射 ${_sign(injectionCount)}'
       '${avgPain == null ? '' : ' · 平均腹痛 ${avgPain! >= 0 ? '+' : ''}${avgPain!.toStringAsFixed(1)}'}';
 }
@@ -164,9 +167,8 @@ class AnnualReport {
       labCount: labCount - p.labCount,
       symptomDays: symptomDays - p.symptomDays,
       injectionCount: injectionCount - p.injectionCount,
-      avgPain: (avgPain == null || p.avgPain == null)
-          ? null
-          : avgPain! - p.avgPain!,
+      avgPain:
+          (avgPain == null || p.avgPain == null) ? null : avgPain! - p.avgPain!,
     );
   }
 
@@ -217,10 +219,12 @@ class AnnualReport {
       b.writeln('（本年度无检查记录）');
     } else {
       for (final e in exams) {
+        // V13-12：评分改为读三拆列；无评分行不追加任何内容。
+        final s = ActivityScore.ofRow(e);
         b.writeln(
           '· ${e['date']} ${e['type'] ?? ''} '
           '${_clip('${e['findings'] ?? e['diagnosis'] ?? ''}', 80)}'
-          '${e['score'] == null || '${e['score']}'.isEmpty ? '' : ' · ${e['score']}'}',
+          '${s == null ? '' : ' · ${s.display}'}',
         );
       }
     }
@@ -262,4 +266,91 @@ class AnnualReport {
               },
         'prevYear': prev?.year,
       };
+}
+
+/// R14-08：年度关键指标趋势的一个数据点（按日期升序）。
+class AnnualTrendPoint {
+  const AnnualTrendPoint({required this.date, required this.value});
+
+  final String date;
+  final double value;
+}
+
+/// R14-08：某指标在某一年度内的可比数值序列。
+class AnnualTrendSeries {
+  const AnnualTrendSeries({
+    required this.metric,
+    required this.points,
+    this.unit = '',
+  });
+
+  final String metric;
+  final List<AnnualTrendPoint> points;
+  final String unit;
+
+  /// 少于 2 个点画不出趋势线，只提示。
+  bool get hasEnough => points.length >= 2;
+
+  double? get min => points.isEmpty
+      ? null
+      : points.map((p) => p.value).reduce((a, b) => a < b ? a : b);
+
+  double? get max => points.isEmpty
+      ? null
+      : points.map((p) => p.value).reduce((a, b) => a > b ? a : b);
+
+  /// 只陈述记录值，不判断缓解/达标。
+  String get summary {
+    final lo = min;
+    final hi = max;
+    if (lo == null || hi == null) return '本年度没有可比数值';
+    return '${points.length} 个点 · min ${formatNum(lo)} · max ${formatNum(hi)}';
+  }
+}
+
+/// 去掉无意义的 `.0`，保留原精度。
+String formatNum(double v) {
+  final s = v.toStringAsFixed(2);
+  return s.replaceFirst(RegExp(r'\.?0+$'), '');
+}
+
+/// R14-08：从本机检验记录构建「某年度关键指标趋势」（只读，不落库）。
+///
+/// 只取可数值比较的行（带 `>1800`/定性原文的结果不进曲线），
+/// 不写缓解/达标结论；无数据的指标不返回，页面无需再判空。
+class AnnualTrendBuilder {
+  AnnualTrendBuilder({LabSeriesRepository? labs, List<String>? metrics})
+      : _labs = labs ?? LabSeriesRepository(),
+        _metrics = metrics ?? kCoreMetricNames;
+
+  final LabSeriesRepository _labs;
+  final List<String> _metrics;
+
+  Future<List<AnnualTrendSeries>> build({required int year}) async {
+    final start = '$year-01-01';
+    final end = '$year-12-31';
+    final out = <AnnualTrendSeries>[];
+    for (final name in _metrics) {
+      final rows = await _labs.seriesByName(name);
+      final points = <AnnualTrendPoint>[];
+      for (final r in rows) {
+        final raw = '${r['date'] ?? ''}';
+        if (raw.length < 10) continue;
+        final d = raw.substring(0, 10);
+        if (d.compareTo(start) < 0 || d.compareTo(end) > 0) continue;
+        if (!labRowComparable(r)) continue;
+        final v = r['value'];
+        if (v is! num) continue;
+        points.add(AnnualTrendPoint(date: d, value: v.toDouble()));
+      }
+      if (points.isEmpty) continue;
+      points.sort((a, b) => a.date.compareTo(b.date));
+      out.add(AnnualTrendSeries(
+        metric: name,
+        unit: '${rows.first['unit'] ?? ''}',
+        points: points,
+      ));
+    }
+    return out;
+  }
 }

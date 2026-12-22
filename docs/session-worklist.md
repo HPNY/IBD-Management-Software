@@ -114,13 +114,13 @@
 | T8 | App 趋势增强：多指标叠加/3M/6M/1Y/全部/用药节点/**分层阈值线（≤50/50–150/>150，见 V13-04）** | 待办 |
 | T9 | 时间线增强：疾病/不良反应事件、点击详情、年/月缩放、PDF 导出 | 待办 |
 | T10 | 导出补全：就诊摘要/时间线/年报 PDF（DOCX 仅评估不实现） | 待办 |
-| T11 | 注射排期夯实：诱导/维持双频率、实际日期、**nextAppointment + 医嘱优先；「延迟顺延」已撤销（见 V13-20/V13-35）** | 待办 |
-| T12 | 副作用记录 App UI（接现有 API） | 待办 |
-| T13 | 检查/手术服务端化（**检查部分=V13-18 已并入清单；手术部分仍待点名**；附件仅评估） | 待办 |
-| T14 | Flare 夯实：体温字段/发热条件、评估持久化、摘要复制 | 待办 |
-| T15 | i18n 中英文界面生效 + 简洁模式真正精简 | 待办 |
+| T11 | 注射排期夯实：诱导/维持双频率、实际日期、**nextAppointment + 医嘱优先；「延迟顺延」已撤销（见 V13-20/V13-35）** | 已落地（V13-20 App v21 预约优先 + 偏差三字段；V13-35 服务端默认不顺延 + 二次确认 + 预约优先） |
+| T12 | 副作用记录 App UI（接现有 API） | 已完成（2026-12-22，R14-07；`core/records/adverse_sync.dart`） |
+| T13 | 检查/手术服务端化（**检查部分=V13-18 已并入清单；手术部分仍待点名**；附件仅评估） | 检查部分已完成（V13-18 + R14-16 解析管线）；手术部分仍待点名 |
+| T14 | Flare 夯实：体温字段/发热条件、评估持久化、摘要复制 | 已完成（2026-12-22，R14-11；库 v32 `flare_assessments` + `flare_repository.dart` + `flare_summary.dart`） |
+| T15 | i18n 中英文界面生效 + 简洁模式真正精简 | 已完成（2026-12-22，R14-17；`app_locale.dart` 三态 + 分析页 13 项/设置页 4 组次要内容隐藏；证据 `docs/audit-evidence/R14-17.md`） |
 | T16 | 跨端同步升级：记录级去重合并、Web↔App 互通、防重复恢复 | 待办 |
-| T17 | 相机拍照上传（保留文件选择） | 待办 |
+| T17 | 相机拍照上传（保留文件选择） | 已完成（2026-12-22，R14-18；`core/parse/report_capture.dart` + 双入口；真机验证阻塞） |
 | T18 | 年度报告增强：年度指标趋势图、Web 年报只读/导出 | 待办 |
 | T19 | 解析 Skill 夯实（**已拆入 V13-10/11/25/26**）：check_fn 统一异常判定、multiline 执行、accuracy 统计口径 | 待办 |
 | T20 | 小程序订阅消息模板接入 | 阻塞（缺微信 appid/模板 ID，见 P8.4） |
@@ -151,51 +151,73 @@
 
 | ID | 任务 | 状态 | 验收（摘要） |
 |---|---|---|---|
-| V13-01 | 全局边界与文案禁令（PRD 已完成，剩 5 个解读页回指） | 待办 | 5 页回指 §1.5；UI 禁词 0 命中 |
-| V13-02 | 文档头五态图例 + 修订清单 + §4.2.6 + §7（PRD 文本） | 已完成 | v1.3 已含五态图例、21 条修订、矩阵增 10 行、§7 增 7 组 |
-| V13-03 | 附录 B Skill v1.4.1 能力映射表 | 已完成 | 16 行映射在位，版本号可追溯 |
-| V13-04 | FCP 分层参考 + 阈值线纠偏 | 待办 | ≤50/50–150/>150；「200 缓解线」0 命中；阈值常量 1 处 |
-| V13-05 | SF-36 可比性禁令与 UI 命名 | 待办 | 「SF-36 得分」0 命中；量表页有禁令 |
-| V13-06 | 简版 IBDQ 命名与总分断言（非 SIBDQ） | 待办 | UI 标「自定义」；单测 10–50 |
-| V13-07 | 指标字典（核心 14 + 可选 26） | 待办 | 字典行数 14/26；录入与趋势同源 |
-| V13-08 | 检验长表 → 宽表（只增不删） | 待办 | 1 报告 = long N 行 + wide 1 行；新指标自动加列 |
-| V13-09 | 参考范围来源优先级（pdf/mapping） | 待办 | PDF 优先，缺省回退并标来源 |
-| V13-10 | 值语义（运算符/定性原文） | 待办 | 「>1800」原样展示、不做数值比较 |
-| V13-11 | 解析追溯字段（confidence/aliases）+ accuracy 口径 | 待办 | 可查置信度/别名；无样本显示「暂无」 |
-| V13-12 | activity_score 三拆 + SES-CD 0–56 口径 | 待办 | 56 通过/57 标异常；旧数据不报错 |
-| V13-13 | 超声综合评估归并（Limberg/IBUS-SAS） | 待办 | 无「Limberg 好转/加重」；三档状态在位 |
-| V13-14 | 检查类型六值枚举 + 兼容映射 | 待办 | 旧值映射可查；统计无「未知」 |
-| V13-15 | 待核对队列（pending/manual_fixed） | 待办 | 失败进队列；补齐移出；重复失败合并不增行 |
-| V13-16 | 已处理 PDF 清单（五状态） | 待办 | 删原件后清单可查；五状态可构造 |
-| V13-17 | 去重键（日期+项目 / 日期+类型） | 待办 | 重复上传不新增，落 skipped_duplicate |
-| V13-18 | Examination 服务端化 + 报告路径策略 | 待办 | 服务端可读同一记录；路径可跳转 |
-| V13-19 | SymptomDiary 补体重/发热/急性加重/夜间症状 | 待办 | 旧数据 null 不报错；迁移幂等 |
-| V13-20 | Injection 加 nextAppointment/scheduleRule/偏差字段 | 待办 | 预约优先；冲突只提示不改日期；偏差原因可选见 V13-44 |
-| V13-21 | 记录型实体 schema（就诊/疫苗/营养/心理） | 待办 | 5 实体可读写；升级不丢数据 |
-| V13-22 | MedicationChange 七类 + monitoring 频率枚举 | 待办 | 七类可写入时间轴；as_directed 不逾期 |
-| V13-23 | 统一 TimelineEvent 表 + 排序权重 | 待办 | 九类可见；近 12 个月；权重单测 |
-| V13-24 | 检验日期四层优先级 + dateSource | 待办 | 四类样本各 3 例命中；无日期进队列 |
-| V13-25 | 指标名子串误匹配排除规则 | 待办 | 8 例冲突样本全对 |
-| V13-26 | 病案号等非检验数值过滤 | 待办 | 13070186 不入 items |
-| V13-27 | 检查解析 + 档案产品化（含 L49 口径修正） | 待办 | 3 项目合并 1 条；失败进队列；L49 改口径 |
-| V13-28 | 症状补录界面（体重/发热/急性加重/夜间症状） | 待办 | 可录入回显；体温越界拒绝 |
-| V13-29 | 用药监测清单模块 | 待办 | 7 频率可建；as_directed 无逾期标记 |
-| V13-30 | 用药变更史模块（七类） | 待办 | 剂量调整生成 dose_change；停药必填原因 |
-| V13-31 | 就诊/住院/急诊模块 | 待办 | 三类各建 1 条并进时间轴 |
-| V13-32 | 疫苗与感染筛查模块 | 待办 | 项目/剂次/结果可录；无接种建议文案 |
-| V13-33 | 营养状态模块（体重/BMI/特殊饮食） | 待办 | BMI 自动算不可改；营养检验不双写 |
-| V13-34 | 心理轻量记录（PHQ-2/GAD-2） | 待办 | 可只填轻量档；提示可关闭 |
-| V13-35 | 注射排期纠偏（服务端 complete） | 待办 | 默认 complete 后续日期不变 |
-| V13-36 | 预警规则表（10 类） | 待办 | 10 类各有样本与期望输出 |
-| V13-37 | 待办中心 | 待办 | 命中生成、完成留痕、按事件去重 |
-| V13-38 | 统一时间轴呈现 | 待办 | 九类渲染；默认近 12 个月 |
-| V13-39 | 活动度与量表呈现口径 | 待办 | 量表默认折叠；SF-36/IBDQ 标签合规 |
-| V13-40 | 预警与解读文案去建议化 | 待办 | UI 建议动词 0 命中；5 页有边界声明 |
-| V13-41 | 数据完整性自检（11 项） | 待办 | 11 项三态输出；失败有修复入口 |
-| V13-42 | 备份与导出目录约定 | 待办 | 目录命名与示例；无 PDF/DOCX 承诺 |
-| V13-43 | 英文版 PRD v1.3 翻译 | 待办 | 中英节数一致、关键口径逐条对应 |
-| V13-44 | 注射偏差理由字段与偏差天数（可选填写，实际≠计划≥1 天） | 待办 | 偏差天数计算正确；原因可选不阻断；不改后续排期 |
+| V13-01 | 全局边界与文案禁令（PRD 已完成，剩 5 个解读页回指） | 已完成｜`kBoundaryRef` 在 `core/ui/disclaimer.dart`，5 个解读页经 `DisclaimerFooter` 统一回指；4 条硬禁词 0 命中｜证据 audit-evidence/V13-01.md | 5 页回指 §1.5；UI 禁词 0 命中 |
+| V13-02 | 文档头五态图例 + 修订清单 + §4.2.6 + §7（PRD 文本） | 已完成｜PRD :10 五态图例、:1656–1676 修订清单 21 条、§4.2.6 补 10 行、§7 :1585–1591 新增七组｜证据 audit-evidence/V13-02.md | v1.3 已含五态图例、21 条修订、矩阵增 10 行、§7 增 7 组 |
+| V13-03 | 附录 B Skill v1.4.1 能力映射表 | 已完成｜PRD 附录B :1678，16 行映射 :1685–1700，版本号 1.0.0–1.4.1 可追溯｜证据 audit-evidence/V13-03.md | 16 行映射在位，版本号可追溯 |
+| V13-04 | FCP 分层参考 + 阈值线纠偏 | 已完成｜阈值唯一事实源 `core/lab/lab_reference.dart`；趋势页三条参考线数据化（≤50/150/200 可开关）｜证据 audit-evidence/V13-04.md | ≤50/50–150/>150；「200 缓解线」0 命中；阈值常量 1 处 |
+| V13-05 | SF-36 可比性禁令与 UI 命名 | 已完成｜标题改「生活质量自评（简化版，非标准 SF-36）」，`SurveyKit.comparabilityNote` 常驻量表页｜证据 audit-evidence/V13-05.md | 「SF-36 得分」0 命中；量表页有禁令 |
+| V13-06 | 简版 IBDQ 命名与总分断言（非 SIBDQ） | 已完成｜标题标「自定义，10 题，非 SIBDQ」，总分域 10–50 与 40/30 分档断言｜证据 audit-evidence/V13-06.md | UI 标「自定义」；单测 10–50 |
+| V13-07 | 指标字典（核心 14 + 可选 26） | 已完成｜`core/lab/lab_dictionary.dart` 40 行（14 核心 + 26 可选）；录入面板可选 26 项，趋势下拉只读核心 14 项｜证据 audit-evidence/V13-07.md | 字典行数 14/26；录入与趋势同源 |
+| V13-08 | 检验长表 → 宽表（只增不删） | 已完成｜`lab_wide` 每报告 1 行 + 列登记表，同事务双写、未测留空、新指标自动加列｜证据 audit-evidence/V13-08.md | 1 报告 = long N 行 + wide 1 行；新指标自动加列 |
+| V13-09 | 参考范围来源优先级（pdf/mapping） | 已完成｜`core/lab/lab_ref_source.dart` 解析优先级；`lab_items` v12 增 `ref_source`/`ref_text`；UI 标「报告原文」/「来自映射表」｜证据 audit-evidence/V13-09.md | PDF 优先，缺省回退并标来源 |
+| V13-10 | 值语义（运算符/定性原文） | 已完成｜value 可空 + value_text/value_operator/value_qualitative；带运算符与定性值只记原文、不做数值比较、宽表落 NULL；趋势与重复判定只取可比值｜证据 audit-evidence/V13-10.md | 「>1800」原样展示、不做数值比较 |
+| V13-11 | 解析追溯字段（confidence/aliases）+ accuracy 口径 | 已完成｜`lab_items` 增 confidence/aliases_hit/source_pdf/corrected（v14 幂等迁移）；`parse_skill_stats` 按 医院×报告类型×引擎 累加；准确率样本<5 显示「样本不足（n/5）」、无样本「暂无」，不显示 0%；PRD §2.1.1 已写入口径｜证据 audit-evidence/V13-11.md | 可查置信度/别名；无样本显示「暂无」 |
+| V13-12 | activity_score 三拆 + SES-CD 0–56 口径 | 已完成｜`exams` 增 score_type/score_value/score_raw/score_table_version（v15 幂等迁移，旧 score 列保留）；SES-CD 0–56 分段 + 超量程标注不拒存；录入弹窗三字段 + 实时预览；IBUS-SAS 三档状态写入 PRD｜证据 audit-evidence/V13-12.md | 56 通过/57 标异常；旧数据不报错 |
+| V13-13 | 超声综合评估归并（Limberg/IBUS-SAS） | 已完成｜详情页 Limberg 趋势卡改为「超声综合评估」分组（Limberg 血流分级 / 肠壁厚度·分层 / IBUS-SAS 并列，只记原文、不出好转/加重）；PRD §2.6.1 同步，IBUS-SAS 三档在位｜证据 audit-evidence/V13-13.md | 无「Limberg 好转/加重」；三档状态在位 |
+| V13-14 | 检查类型六值枚举 + 兼容映射 | 已完成｜`exams` v16 增 `type_code`（六值编码），`type` 存报告原名称原值留档；录入改六值下拉，检查页显示「原名称（归类）」与六值分组计数；旧数据按原值关键词回填映射（CT/X光/胶囊内镜→其他），备份同步 type_code 与 V13-12 评分四列｜证据 audit-evidence/V13-14.md | 旧值映射可查；统计无「未知」 |
+| V13-15 | 待核对队列（pending/manual_fixed） | 已完成｜`parse_review_queue` v17：解析抛错/零指标入队 pending，`file_name` 唯一索引 + `fail_count` 合并重复失败；`manual_fixed` 移出待核对、可重新打开；设置页入口 + 队列随密文备份导出/恢复｜证据 audit-evidence/V13-15.md |
+| V13-16 | 已处理 PDF 清单（五状态） | 已完成｜`processed_pdf_log` v18：检验解析成功记 done、抛错记 failed、同名同大小落 skipped_duplicate 不增行并提示、改名/改大小落 updated；去重键 lab\|日期\|项目（排序去重）/ exam\|日期\|类型；解析结果摘要随清单留档，删原件后仍可查；设置页入口 + 倒序分页 20 条/页 + 五状态筛选 + 随密文备份导出/恢复｜证据 audit-evidence/V13-16.md | 删原件后清单可查；五状态可构造 |
+| V13-17 | 去重键（日期+项目 / 日期+类型） | 已完成｜记录级去重（不落库、不改 schema）：检验键 lab\|日期\|项目（排序去重）、检查键 exam\|日期\|六值类型编码；命中已有记录不新增行、不覆盖旧行（旧值保留），界面弹「这份检验/检查已经录过了」并说明已有医院/原名称与项数；不同日期同项目、同日期不同项目正常新增；去重查询只读已打开的库，失败退回普通写入；备份恢复仍调 insert 不去重｜证据 audit-evidence/V13-17.md | 重复上传不新增，落 skipped_duplicate |
+| V13-18 | Examination 服务端化 + 报告路径策略 | 已完成｜服务端 `exams` 实体/迁移 `1727800000000-AddExaminations`/模块 + `/api/v1/exams`（GET 按 patientId、POST 幂等 `clientRecordKey`，重复返回 `duplicate:true` 不增行，smoke:exams 通过）；App 库 v19 增 `report_path`/`server_id`/`synced_at`，录入可填报告索引（只存字符串，原件按用完即删），列表可复制索引、可「同步到云端」，断网先落本机后重推不重复；`flutter test` 313 项通过｜证据 audit-evidence/V13-18.md |
+| V13-19 | SymptomDiary 补体重/发热/急性加重/夜间症状 | 已完成 | `symptom_diaries` v20 增 weight_kg/fever_c/flare_flag/nocturnal_symptom，未记录留 NULL；体温 >38℃ 与自述急性加重进 Flare 🔴；打卡「体重与体温」分区；趋势页体重曲线；四列随备份导出/恢复｜证据 audit-evidence/V13-19.md |
+| V13-20 | Injection 加 nextAppointment/scheduleRule/偏差字段 | 已完成｜`injections` v21：`next_appointment`/`schedule_rule`（doctor_order_priority）/`deviation_days`/`deviation_reason`/`deviation_note`/`reschedule_log`；预约优先、`planned_date` 不改写，56 天仅参考提示；偏差天数只读、7 值理由与备注选填不阻断｜证据 audit-evidence/V13-20.md |
+| V13-21 | 记录型实体 schema（就诊/疫苗/营养/心理） | 已完成｜库 v22 建 `encounters`/`immunizations`/`nutrition_records`/`psych_checks` + 索引；可注入仓储层读写，Encounter 三值、疫苗与筛查用 `category` 区分、BMI 缺身高留空不估算 + 体重下降信号、心理 0–6/0–6/0–7 越界只提示；v21→v22 建表幂等、旧数据不动；5 实体均标「✅ App 数据层 / ❌ 界面与服务端未产品化」｜证据 audit-evidence/V13-21.md | 5 实体可读写；升级不丢数据 |
+| V13-22 | MedicationChange 七类 + monitoring 频率枚举 | 已完成｜库 v23 建 `medication_changes`（七类 `change_type`，旧 adjust/pause/resume/stop/switch 映射并留 `legacy_code`，未知类型拒绝写入）与 `monitoring_items`（六值频率，`as_directed`/`per_injection` 不判逾期，P1M–P12M 加月得到期日、到期当天不逾期、过期第 1 天起算，未知频率拒绝写入）；「用药」页新增变更史与监测两区块，变更史七类各占一类、按日期倒序｜证据 audit-evidence/V13-22.md | 七类可写入时间轴；as_directed 不逾期 |
+| V13-23 | 统一 TimelineEvent 表 + 排序权重 | 已完成｜库 v24 建 `timeline_events`（九类 `type` + `at`/`ref_id`/`payload`/`sort_weight`，唯一索引 `(type, ref_id)` 保证同一事件不重复）；九类权重 90/80/70/60/50/40/30/20/10 常量并单测锁定；检验/检查/注射/用药变更写入即同事务挂钩，其余 8 张源表由 `syncIncremental()` 增量补齐（单表缺失跳过），`rebuild()` 支持手动整节重建；时间线页两段式展示「近 12 个月」与「历史事件（>12 个月）」且历史不删除，九类筛选｜证据 audit-evidence/V13-23.md | 九类可见；近 12 个月；权重单测 |
+| V13-24 | 检验日期四层优先级 + dateSource | 已完成｜库 v25 `labs.date_source`（sample/collected/reported/filename/manual）；`extractLabDate` 顺序样本号 `20\d{6}G\d+` → 采集日期 → 报告时间 → 文件名，命中即止，非法日期继续下一层，四层都没命中不覆盖已填日期并以「日期」写入待核对队列；本地 `.txt` 走四层、云端只走文件名；日期框显示来源、保存时按「是否等于自动日期」决定 manual｜证据 audit-evidence/V13-24.md |
+| V13-25 | 指标名子串误匹配排除规则 | 已完成｜`lab_name_match.dart` 的 `MetricNameRuleSet`：拉丁别名整词（`CR` 不命中 `CRP`、`CA` 不命中 `CA125`、`P` 不命中 `PLT`），中文靠排除清单；词在文本中与文本是词片段两个方向都算，片段按输入长度计分，多候选取最长、并列才交待核对；排除词落在字典 `conflicts`（P 补「碱性磷酸酶」、CA 补「钙卫蛋白」、ALB 补「白蛋白/球蛋白」/`A/G`/`AG`、Hb 补「糖化血红蛋白」，AGR 补别名「白蛋白/球蛋白比值」），匹配函数内无具体指标名；8 例冲突样本 + 40 项规范名 + 18 个常见写法回归全过，「胆红素」仍 3 候选进待核对｜证据 audit-evidence/V13-25.md |
+| V13-26 | 病案号等非检验数值过滤 | 已完成｜`lab_noise_filter.dart` 七条数据驱动规则（病案号/样本号/床号/页码/日期/序号/长数字流水号），过滤点 `_applyParsedItems` 覆盖本地 Skill 与云端两条链路，被滤行不进表单不入库；解析卡片新增「解析日志：已过滤 n 条非检验数值（病案号 ×1、样本号 ×1）」并逐条列出命中项；`LabNoiseFilter(rules:, patientId:, minLongDigits:)` 可配置｜证据 audit-evidence/V13-26.md |
+| V13-27 | 检查解析 + 档案产品化（含 L49 口径修正） | 已完成 | 已完成｜`exam_parse.dart` 五层日期 + 六值类型；`mergeExamParseResults` 按「日期+类型+部位」合并同报告多项目为 1 条、`exams.note`（v26）列全部项目名，跨日期/独立部位分条；`exam_parse_apply.dart` 统一落库并接待核对队列（v17）、已处理清单（v18）、记录级去重与重复提示；入口「检查 → 解析检查报告（文本）」，仅文本型（图片型需 OCR，未实现）；PRD L49 已拆成检验/检查两条口径｜证据 audit-evidence/V13-27.md |
+| V13-28 | 症状补录界面（体重/发热/急性加重/夜间症状） | 已完成｜`wellness_backfill.dart` 量程校验（体温 35–42℃、体重 1–400 kg）+ Flare 联动提示；补录页四项可空、预填不算改动、只写被触碰字段；`SymptomRepository.upsertWellness` 读-改-写合并，不覆盖该日腹痛/排便/睡眠列｜证据 audit-evidence/V13-28.md | 可录入回显；体温越界拒绝 |
+| V13-29 | 用药监测清单模块 | 已完成｜`monitoring_items` v23：7 种可创建状态（PRD 六值 + 「不设频率（仅记录）」落空串），`as_directed`/不设频率都不判逾期只提示，P1M–P12M 按到期日算逾期天数、未知频率拒绝写入；界面新增逾期横幅「有 n 项监测已到期」、逾期项置顶、卡片显示「上次复查」并可「标记已复查」（写 `last_date`/`last_result`/`reviewed`）｜证据 audit-evidence/V13-29.md |
+| V13-30 | 用药变更史模块（七类） | 已完成｜库 v27 增 `medication_changes.legacy_code`（旧 5 值原值可追溯）；停药必填原因（界面 + 仓储双层校验，仓储层抛错）；`medicationPlanIssues` 比对变更史与当前用药（已停药仍在用 / 缺当前记录）并展示「当前方案（据变更史推导）」｜证据 audit-evidence/V13-30.md | 剂量调整生成 dose_change；停药必填原因 |
+| V13-31 | 就诊/住院/急诊模块 | 已完成 | 三类各建 1 条并进时间轴｜`encounters` v22 录入页（三类 + 机构/科室/医生/主诉/处理 + 住院四项，留空存 NULL）+ 类型筛选与计数；主诉与处理都空拒绝保存；`encounterFactLine` 一行事实摘要、摘要页新增【最近就诊】取最新一条｜证据 audit-evidence/V13-31.md |
+| V13-32 | 疫苗与感染筛查模块 | 已完成 | 项目/剂次/结果可录；无接种建议文案｜`immunizations` v22 录入页（疫苗/筛查两类 + 日期/项目/剂次/结果/备注，留空存 NULL），类别筛选与计数；缺剂次写「剂次未记录」；页面与空态只陈述记录口径并指向「咨询医生」，单测断言「建议接种/需要补种/应接种」零命中；记录后自动进时间轴｜证据 audit-evidence/V13-32.md |
+| V13-33 | 营养状态模块（体重/BMI/特殊饮食） | 已完成 | BMI 自动算不可改；营养检验不双写｜`nutrition_records` v28 增 `height_cm`（BMI 可回溯，旧行留空不估算）；录入弹窗无任何 BMI 输入框，只读块实时显示 `BMI：22.9（派生）`，缺身高显示「未记录（缺身高）」；特殊饮食起止（结束早于开始拒绝保存）；`nutritionFactLine` 一行事实摘要；入口「分析 → 就诊与报告 → 营养状态」；营养检验不双写有结构断言（表无检验列、全库仅此一张 nutrition 表）｜证据 audit-evidence/V13-33.md |
+| V13-34 | 心理轻量记录（PHQ-2/GAD-2） | 已完成 | 可只填轻量档；提示可关闭｜`psych_facts.dart` + 心理筛查页：PHQ-2/GAD-2 各 0–6、天数 0–31，三项至少一项，界面与仓储双层校验；≥3 分只提示进一步评估；月度到期仅页面提示，可「本期不再提醒」或关闭｜证据 audit-evidence/V13-34.md |
+| V13-35 | 注射排期纠偏（服务端 complete） | 已完成｜服务端 `complete` 默认不顺延，`rescheduleDelay=true` 需 `rescheduleConfirmed` 二次确认且文案写明「仅参考、不改医嘱」；`upcoming` 与偏差基准以 `nextAppointment` 优先；偏差天数保留负值、原因/备注可选不阻断；迁移 `1727900000000-AddInjectionScheduleFields`；App 时间线显示偏差 · 原因 · 备注｜证据 audit-evidence/V13-35.md | 默认 complete 后续日期不变 |
+| V13-36 | 预警规则表（10 类） | 已完成｜`core/rules/warning_rules.dart`：10 类规则（感染风险/炎症活动/注射预约/注射逾期/监测逾期/解析失败/体重下降/新发异常/连续异常/症状趋势）逐条含编号·触发条件·数据源·输出·文案禁令，`warningRuleTableIssue()` 自检；FCP 分层（报告参考上限优先，无参考 >150 提示活动、50–150 只记灰区）；全局禁令词（建议/应该/必须/恶化/上升/加重/确诊/缓解/治疗方案）校验；入口「分析 → 预警规则表」列命中与依据｜证据 audit-evidence/V13-36.md |
+| V13-37 | 待办中心 | 已完成｜`core/todo/`（`todo.dart` 值对象 + `todo_repository.dart` 幂等落库 + `features/todo/todo_page.dart`）与库 v29 `todos` 表：规则命中生成待办（`WarningHit.eventKey` 参与去重键 `ruleCode|eventKey`），完成写 `completed_at` 与备注、可重新打开、清空已完成需确认；同一事件重复触发只更新文案不新增；入口「分析 → 待办中心」；随密文备份导出并按去重键幂等恢复｜证据 audit-evidence/V13-37.md | 命中 +1、完成留痕、同事件不重复 |
+| V13-38 | 统一时间轴呈现 | 已完成｜`core/timeline/`：九类枚举 + 权重 90…10、`kTimelineOrderBy`（`at DESC, sort_weight DESC, created_at ASC, id ASC`）、`timelineWindowCutoff`/`TimelineCursor`、`olderPage({limit, months, type, cursor, now})`（`limit + 1` 判尾页）；`timeline_page.dart` 首屏只渲染近 12 个月、历史事件每页 10 条、滚动到底自动续页 + 「加载更多」按钮、`_olderIds` 去重；进入页面只 `syncIncremental()` 增量补齐，仅手动重建｜PRD 新增 §2.4.3 呈现口径（中英双文档）｜证据 audit-evidence/V13-38.md｜九类均出现、默认近 12 个月、翻页不重不漏、排序快照 |
+| V13-39 | 活动度与量表呈现口径 | 已完成｜`core/survey/survey_kit.dart`（`comparabilityNote` 改「标准 SF-36 分值」「标准 SIBDQ 分值」、`introFor` 去「标准 8 维」、新增 `shortTitle`）+ `features/analysis/survey_page.dart`（`repo` 可注入；分段标签「生活质量自评」「IBDQ 自评」；「各量表最近一次」四行摘要；历史区默认只渲染当前量表最近一条，「查看全部 n 条历史」折叠；SF-36 8 域趋势默认折叠、文案「简化 8 域均分（自算，非标准分）」；`_kindHistory`/`_latestOf`/`_bandOf`/`_historyCard` 等 state 方法）｜PRD §2.6.1（SES-CD 0–56 四档分级 + 「分段缺失」+ 仪表盘不得出现「Limberg 好转/加重」）与 §2.7.4（量表短名、默认仅最近一次、8 域趋势折叠、措辞禁令，中英双文档）｜证据 audit-evidence/V13-39.md｜默认仅最近一次、趋势折叠、`SF-36 得分` 0 命中、SES-CD 分段断言 |
+| V13-40 | 预警与解读文案去建议化 | 已完成｜`core/ui/copy_policy.dart`（`kAdvisoryPhrases` 16 条固定搭配 + `advisoryHitsIn` + `kBoundaryMarker` + `kShowToDoctorPhrase`）+ 11 处 UI 文案改写（flare_page 区块标题「可以怎么做」、ai_rules/symptom_page 提示语改「复诊时向医生出示」、clinical_pages/drug_review_page「医生意见」、medication_change/medication_history_section「需」、my_doctors_page「医生留言」、warning_rules_page「诊疗意见」、processed_pdf_page）；5 个解读页 `DisclaimerFooter` 回指 §1.5；`test/boundary_copy_test.dart` 4 例全仓禁词守卫｜证据 audit-evidence/V13-40.md｜全仓禁词 0 命中、5 页边界声明、`flutter test` 611 项通过 |
+| V13-41 | 数据完整性自检（11 项） | 已完成｜`core/diagnostics/data_integrity_check.dart`（`runDataIntegrityChecks` 11 项判定 + `IntegrityStatus` 三态 + `IntegrityFix` 10 个修复入口 + `kIntegrityCheckTitles`/`kCoreIntegrityTables`/`kModuleIntegrityTables`/`kBackupScopeTables`）+ `core/db/local_db.dart`（`schemaVersion` 常量）+ `features/settings/data_check_page.dart`（数据体检页：摘要卡、逐项状态、修复按钮、重新自检）+ 设置页入口｜证据 audit-evidence/V13-41.md｜11 项三态输出、失败有修复入口、无网可跑、flutter test 624 项通过 |
+| V13-42 | 备份与导出目录约定 | 已完成｜`core/export/export_naming.dart`（`ExportNaming` 单点命名：时间戳/备份文件名/导出目录名/归档月目录 + 格式与 17 顶层键常量）+ `core/backup/backup_service.dart` 与 `core/export/data_exporter.dart` 改为引用同一常量｜`docs/backup-export-convention.md`（命名规则与示例、恢复可读性契约 + Python 校验示例、明确不做 PDF/DOCX/zip）｜证据 audit-evidence/V13-42.md｜命名示例与补零、恢复契约、无 PDF/DOCX、flutter test 630 项通过 |
+| V13-43 | 英文版 PRD v1.3 翻译 | 已完成｜`docs/IBD-Disease-Course-Management-PRD-v1.3.md`（与中文 v1.3 逐节对应，h1–h5/表格行/代码块计数一致）｜证据 audit-evidence/V13-43.md | 中英节数一致、关键口径逐条对应 |
+| V13-44 | 注射偏差理由字段与偏差天数（可选填写，实际≠计划≥1 天） | 已完成 | 偏差天数计算正确；原因可选不阻断；不改后续排期 ｜ `core/injection/injection_schedule.dart`（7 值 + `deviationReasonIssue`）+ `core/db/repositories.dart`（仓储层拒绝未知码）+ `core/timeline/timeline_repository.dart`（摘要「延后 5 天：预约或门诊冲突」）+ 服务端 `DEVIATION_REASONS` 校验 ｜ 证据 audit-evidence/V13-44.md ｜ `flutter test` 633 项通过、`smoke:injections` ok |
 
+## R14 剩余功能执行（docs/PRD-v1.3-剩余功能清单.md）
+
+| 编号 | 任务 | 状态｜实现｜文档｜证据｜门禁 |
+|---|---|---|
+| R14-01 | 时间轴事件详情 + 年/月缩放 | 已完成｜`core/timeline/timeline_event.dart`（`TimelineZoom`/`TimelineGroup`/`timelineGroupKey`/`groupTimelineEvents`/`kTimelinePayloadLabels`(36 键)/`timelinePayloadLabel`/`timelinePayloadEntries`，`decodeTimelinePayload` 兼容 Map）+ `features/analysis/timeline_page.dart`（`_TimelineView` 列表/按月/按年 `SegmentedButton`、`_groupedChildren` 分组渲染、`_showDetail` 只读底部面板含 payload 字段表/来源记录 id/事件 ID、`_eventTile` 包 `InkWell`）｜PRD §2.4.1 交互设计 + §2.4.3 中英双文档｜证据 audit-evidence/R14-01.md｜点击看详情、月/年分组不丢不重、默认视图仍只近 12 个月、`flutter test` 637 项通过 |
+
+| R14-02 | 疾病事件（确诊/复发/并发症）录入并进时间轴 | 已完成｜`core/records/disease_facts.dart`（`DiseaseEventType` 三值 + `diseaseEventTitle` + `diseaseEventSummary` + `kDiseaseEventAdvice`）+ `core/records/record_repositories.dart`（`DiseaseEventRepository` 日期必填/类型筛选）+ `core/db/local_db.dart`（`schemaVersion` 30 + `ensureDiseaseEventTable`）+ `core/timeline/timeline_event.dart`（`disease` 权重 85 + legacy 映射 + payload 标签）+ `core/timeline/timeline_repository.dart`（`_sourceRows` 聚合 `disease:<id>`）+ `features/records/disease_page.dart`（类型/日期/描述/备注录入 + 筛选 + 空态）+ `features/analysis/analysis_tab.dart` 入口｜PRD §2.4.1/§2.4.3 中英双文档｜证据 audit-evidence/R14-02.md｜录入三值可填、时间轴权重 85 与同日排序正确、只记事实无建议、`flutter test` 645 项通过 |
+| R14-03 | 不良反应事件 App 录入/列表 + 进时间轴 | 已完成｜`core/records/adverse_facts.dart`（`AdverseSeverity` 三值 + `adverseSeverityIssue` + `adverseEventTitle/Subtitle` + `kAdverseBoundary`）+ `core/records/record_repositories.dart`（`AdverseEventRepository` 药物/名称/日期必填 + 程度枚举校验 + 联表带 `medication_name`）+ `core/timeline/timeline_event.dart`（`adverse` 权重 75 + legacy 映射 + payload 标签）+ `core/timeline/timeline_repository.dart`（`_sourceRows` 聚合 `adverse:<id>`）+ `features/records/adverse_event_page.dart`（三程度筛选计数 + 药物下拉 + 名称/日期校验 + 空态三分支）+ `features/analysis/analysis_tab.dart` 入口 + `timeline_page.dart` 图标/配色｜PRD §2.2.2/§2.4.1/§2.4.3 中英双文档｜证据 audit-evidence/R14-03.md｜时间轴权重 75 与同日排序正确、只记事实无建议、`flutter test` 653 项通过 |
+| R14-04 | 检查记录补「诊断结论 / 与前次对比」录入 | 已完成｜`features/analysis/clinical_pages.dart`（`_addExam` 新增 `diagnosis`/`comparison` 两个选填 TextField + `insertWithDedupe` 传值 + 列表 subtitle「结论：」「对比：」）+ `core/db/repositories.dart`（`ExamRepository.insert` trim 后空串落 NULL + 时间轴 payload 带 `conclusion`/`compare`）+ `core/timeline/timeline_repository.dart`（exams 聚合 payload 带 `conclusion`/`compare`）｜PRD §2.1.4 中英双文档｜证据 audit-evidence/R14-04.md｜列表与时间轴详情可见、留空存 NULL、`flutter test` 656 项通过 |
+| R14-05 | 手术记录补「术中所见 / 吻合方式」录入 | 已完成｜`features/analysis/clinical_pages.dart`（`_addSurgery` 拆为 `_surgeryDialog`/`_editSurgery`，新增术中所见与吻合方式两个选填框 + 卡片「编辑手术记录」按钮 + subtitle 显示两列）+ `core/db/repositories.dart`（`SurgeryRepository` 支持注入 Database、新增 `update`、文本统一 `_blankToNull`）｜PRD §2.3.1 中英双文档｜证据 audit-evidence/R14-05.md｜两列可填可改、空值存 NULL、`flutter test` 659 项通过 |
+| R14-06 | 趋势分析增强：多指标叠加 + 时间范围 + 用药节点 | 已完成｜`core/lab/trend_window.dart`（`TrendWindow` 3M/6M/1Y/全部 + `trendWindowStart`/`trendSeriesInWindow`/`trendChangeDates` + `kTrendMaxOverlayMetrics = 3`）+ `features/analysis/trend_page.dart`（`_metrics` 1–3 个同轴 + `_toggleMetric` 上限提示 + `_window` 四档 `SegmentedButton` + `_TrendPoint`/`_TrendSeriesData`/`_TrendChartPainter` 按日期定位 x、用药变更竖虚线、起止日期轴 + 图例 min/max/点数 + 变更节点清单；`changes` 注入，读失败降级不画竖线；旧 `_LineChartPainter` 去掉无调用的 `refLines`）｜PRD §2.1.3 中英双文档｜证据 audit-evidence/R14-06.md｜最多 3 指标同轴、窗口切换生效、用药节点竖线、不判缓解/达标、`flutter test` 667 项通过 |
+| R14-07 | 副作用记录 UI（接现有 API） | 已完成｜`core/api/ibd_api_client.dart`（`createAdverseEvent` POST `/api/v1/medications/:id/adverse-events` + `listAdverseEvents`）+ `core/records/adverse_sync.dart`（`AdversePushGateway`/`IbdApiAdverseGateway`/`AdverseSyncPayload`/`AdverseSyncReport`/`AdverseSyncService.pushPending`，失败计数不抛）+ `core/records/record_repositories.dart`（`AdverseEventRepository.pendingSync`/`countPendingSync`/`markSynced`）+ `core/db/local_db.dart`（`schemaVersion` 31 + `addAdverseSyncColumns`：`adverse_events.server_id`/`synced_at` 幂等补列）+ `core/backup/backup_service.dart`（导入按实际列写回推送状态）+ `features/records/adverse_event_page.dart`（AppBar「同步到服务端」按钮，`sync` 可注入；默认实现走 `LocalIdentity`→`SyncApi`→`IbdApiClient`）｜PRD §2.2.2 中英双文档｜证据 audit-evidence/R14-07.md｜重复同步不重复建事件、失败留本机、未登录只提示、`flutter test` 674 项通过 |
+| R14-08 | 年度报告关键指标趋势图 | 已完成｜`core/report/annual_report.dart`（`AnnualTrendPoint`/`AnnualTrendSeries`（`hasEnough`/`min`/`max`/`summary`）/`AnnualTrendBuilder.build({required year})`：只取 `kCoreMetricNames` 中可 `labRowComparable` 的当年数值，按日期升序、无点指标不返回 + `formatNum`）+ `features/analysis/annual_report_page.dart`（`builder`/`trends` 可注入；「年度关键指标趋势」Card：指标 ChoiceChip + 180 高 `_AnnualTrendPainter` 折线/网格/首末日期轴 + 记录值摘要 + 单点提示「暂不出趋势线」+「不判断缓解/达标」；趋势读失败降级不阻断报告）｜PRD §2.6.2 中英双文档｜证据 audit-evidence/R14-08.md｜年报含年度趋势图、数据来自本机、不判缓解/达标、`flutter test` 680 项通过 |
+| R14-09 | 复查提醒项目列表 + 复查倒计时 | 已完成｜`core/notify/recheck.dart`（`parseRecheckItems`/`recheckItemsOf`/`recheckSummary`/`recheckDays`/`recheckCountdownLabel`/`recheckCountdownOf`/`recheckOverdue`/`nearestRecheck`/`recheckHeadline`，纯函数不依赖 Flutter）+ `features/settings/followup_page.dart`（`load`/`persist` 可注入；新增/编辑/删除复查条目，项目文本 + 日期选择器 + 常用项目 chip，按日期升序，逾期标红「只作提示」）+ `features/settings/settings_page.dart`（复查 Card 整行进入复查提醒页，返回后刷新）+ `features/home/dashboard_tab.dart`（`followups` 可注入；`_ActivityCard` 新增「复查倒计时 项目 · n 天」行，≤3 天橙色，无条目不渲染；读取失败安静降级）｜PRD §2.5.2 中英双文档｜证据 audit-evidence/R14-09.md｜项目可维护、首页倒计时、到期只提示、不自动给出复查时间、`flutter test` 688 项通过 |
+| R14-10 | 给药频次联动提醒 | 已完成｜`core/notify/medication_schedule.dart`（`MedicationCadence` 五值 + `medicationCadenceOf`/`medicationSlotTimes`（解析「早08:00 / 午12:00」）/`MedicationReminderPlan`/`medicationReminderPlan`（每日 repeating、隔日 2 天、每周 7 天、按需 null）/`medicationReminderPlans`/`medicationReminderSummary`/`medicationFallbackHourLabel`，纯函数不依赖 Flutter）+ `core/notify/local_notify.dart`（用药段改按 plans 调度：每日系统按时刻重复、隔日/每周未来 30 天一次性、按需不提醒）+ `features/settings/settings_page.dart`（标题改「用药提醒（按给药频次）」、副标题与开关提示语同步）｜PRD §2.5.3 中英双文档｜证据 audit-evidence/R14-10.md｜频次解析与计划纯函数可单测、未知频次按每日兜底、漏服不判依从性、`flutter test` 696 项通过 |
+| R14-11 | Flare 评估持久化 + 摘要复制 | 已完成｜`core/db/local_db.dart`（库 v32 `flare_assessments` 表 + `ensureFlareAssessmentTable` 幂等迁移）+ `core/flare/flare_repository.dart`（`flareLevelFromCode`/`flareLevelLabelOf` 三值不猜 + `FlareAssessment` + `FlareAssessmentRepository` insert/listAll/count/clear，级别枚举非法即拒绝）+ `core/flare/flare_summary.dart`（`flareSummaryText` 固定格式摘要 + `flareAssessmentLine` 历史一行）+ `features/analysis/flare_page.dart`（评估后自动落库，落库失败只提示不阻断；「复制摘要」Clipboard + 「分享摘要」Share.share 均可注入；历史区近 5 条）｜PRD §2.7.3 中英双文档｜证据 audit-evidence/R14-11.md｜摘要不含禁词、历史倒序、落库失败可降级、`flutter test` 704 项通过 |
+| R14-12 | 就诊摘要补患者信息与影像段 + 分享 | 已完成｜`core/records/encounter_facts.dart`（`kUnknownInfoLabel`/`maskedLocalId`/`patientInfoLines`/`recentExamLines`）+ `features/analysis/clinical_pages.dart`（`composeVisitSummary` 固定九段顺序 + 分享/复制按钮 + 注入 `loader`/`share`/`copy`）｜PRD 中英 §2.4.2｜证据 `audit-evidence/R14-12.md`｜定向 15 项通过、`advisoryHitsIn` 全文为空 |
+| R14-13 | 就诊/营养/疫苗/心理 服务端实体 + API | 已完成｜`services/api/src/database/entities/encounter.entity.ts`（`ENCOUNTER_TYPES` 三值 outpatient/inpatient/emergency）+ `immunization.entity.ts`（`IMMUNIZATION_CATEGORIES` vaccine/screening，默认 vaccine）+ `nutrition-record.entity.ts`（weightKg/heightCm/bmi 双精度，身高体重齐全时派生 BMI）+ `psych-check.entity.ts`（`PSYCH_SCORE_MAX = 6`、`WORK_AFFECTED_DAYS_MAX = 31`）+ 迁移 `1728100000000-AddRecordModules.ts`（四表 + 12 索引，down 反向 DROP）+ `modules/records`（`POST/GET /api/v1/encounters`、`GET/PATCH /:id`，immunizations / nutrition-records / psych-checks 同构，归属 appUserId、越权 404、非法枚举与越界 400 不落库）+ `entities/index.ts`、`app.module.ts` 注册｜`scripts/records-smoke.ts` + `package.json` `smoke:records`｜证据 `audit-evidence/R14-13.md`｜`smoke:records` ok:true（A 各 3 条 / B 四组 0 条 / 8 个越权 404）、typecheck+build 0 错误、回归 smoke:entities/smoke:migration/smoke:medication-history 通过 |
+| R14-14 | 用药监测 + 七类变更史 服务端化 | 已完成｜`services/api/src/database/entities/medication-change.entity.ts`（`MEDICATION_CHANGE_TYPES` 七类 + `LEGACY_MEDICATION_CHANGE_TYPES` 旧编码映射）+ `monitoring-item.entity.ts`（六值频率）+ 迁移 `1728000000000-AddMedicationHistory.ts` + `modules/medication-history`（`POST/GET /api/v1/medication-changes`、`GET/PATCH /:id`、`POST/GET /api/v1/monitoring-items`、`GET/PATCH /:id`，归属 `appUserId` 越权 404）｜`scripts/medication-history-smoke.ts` + `package.json` `smoke:medication-history`｜证据 `audit-evidence/R14-14.md`｜typecheck/build 0 错误、smoke ok:true |
+| R14-18 | 相机拍照上传（保留文件选择） | 已完成｜`core/parse/report_capture.dart`（`kReportCaptureMaxBytes = 20MB`、`kReportCaptureExtensions`、`ReportCapture`、`ReportCaptureException`、抽象 `ReportImagePicker.pickPhoto()`、`CameraReportPicker`（相机 + 长边 2400 + 质量 88）、`captureIssue`/`captureFileName`/`captureSizeLabel` 纯函数）+ `features/lab/lab_entry_page.dart`（新增「拍照」按钮与 `_pickCamera()`、来源文案「相机拍摄/文件选择」、两个入口共用同一解析链路、`_consentAndFill` 空附件提示改「请先拍照或选择报告文件」）+ `ios/Runner/Info.plist`（`NSCameraUsageDescription`/`NSPhotoLibraryUsageDescription`）｜PRD §3.5 中英双文档｜证据 `audit-evidence/R14-18.md`｜6 项新增测试通过（含取消/超限/报错三分支）、`flutter test` 725 项通过、真机相机验证仍阻塞 |
+| R14-19 | 门禁补齐（T8.5 lint 基线 / T8.6 tsconfig / T8.7 dart format） | 已完成｜T8.5：`eslint-suppressions.json` 50 行 → `{}`（16 处 error 清零），11 个源文件补齐失败路径；T8.6：`packages/api-client/tsconfig.json`、`packages/ui-tokens/tsconfig.json` + 两包 `typecheck` 脚本 + `scripts/tsc-noemit.mjs`，eslint 类型感知扩到 `packages/*/src/**/*.ts`；T8.7：`scripts/check-dart-format-changed.mjs` + 根脚本 `format:dart:check` + `ci.yml` flutter-analyze 步骤（`fetch-depth: 0`）｜证据 `audit-evidence/R14-19.md`｜`pnpm lint` 0 error/4 warning、`pnpm -r typecheck` 7/8 包 EXIT=0、dart format 门禁通过且阳性对照退出 1 |
+| R14-20 | 小程序范围评估（本地群组 / 就诊指南 / Skill 社区） | 已评估｜结论：本期不做，维持 5 页壳（`apps/miniapp/src/app.config.ts:2-8` 5 页 / tabBar 5 项）；本地群组/攻略/医保维持 PRD ❌；就诊指南与 App 8 家静态数据重复（`core/geo/geo_profile.dart:39-85`）；唯一可行切片 = Skill 社区只读浏览页（M1，0.5–1 人日），阻塞于微信 appid + HTTPS 合法域名（同 R14-21）｜证据 `audit-evidence/R14-20.md`｜只读评估，未改代码 |
 ---
 
 ## 建议开工顺序
@@ -272,9 +294,9 @@
 | T8.2 | ESLint 9 + Prettier 3 + EditorConfig 基线 | 已完成 | `eslint.config.mjs`（扁平配置，类型感知规则限有 tsconfig 的目录）；`pnpm lint` = 0 error / 8 warning；存量违规基线化到 `eslint-suppressions.json`（合并 UI 分支后 prune 至 16 处 / 10 文件）；`.prettierrc.json` 对齐既有风格（双引号/分号/2 空格/尾逗号） |
 | T8.3 | CI 门禁落地（lint / 全量 typecheck / PR 级 E2E / 密钥扫描） | 已完成 | `ci.yml` 新增 lint 与 typecheck job；`ci-fullstack.yml` 增加 pull_request 触发；`scripts/scan-secrets.mjs`（全仓 65658 行 0 误报，正向检出已验证）；`scripts/check-format-changed.mjs`（增量格式门禁） |
 | T8.4 | 两条硬规则可执行化 | 已完成 | 硬规则 1：`.github/workflows/pr-guard.yml` + `scripts/pr-guard.mjs`（任务号 / 描述章节 / 定级 / 勾选数 / 证据区），正负用例已本地验证；硬规则 2：分支保护配置见 [branch-protection.md](branch-protection.md)（**需仓库管理员手动开启**） |
-| T8.5 | 解除 17 处 lint 基线（修存量违规） | 待办 | 逐条修 `eslint-suppressions.json` 中的存量项（合并 UI 分支并 prune 后为 16 处：9 unused-vars、4 promise 相关、1 floating、1 exhaustive-deps、1 unused-disable 类）；修完执行 `pnpm lint:prune` 收缩基线；promise 类需补失败路径处理，不可只加 `void` |
-| T8.6 | 补齐 `api-client` / `ui-tokens` 的 tsconfig 与 typecheck | 待办 | 两包当前无 tsconfig、`api-client` 无 typecheck 脚本，导致 `pnpm -r typecheck` 静默跳过；补齐后类型感知 lint 可扩展到 packages |
-| T8.7 | Dart 侧增量格式门禁（`dart format`） | 待办 | 当前 `flutter analyze` 只查正确性不查格式；按 T8.2 同样的增量策略接入，避免一次性重排 75 个文件 |
+| T8.5 | 解除 17 处 lint 基线（修存量违规） | 已完成（2026-12-22，R14-19）｜16 处 error 全修（9 unused-vars、4 promise、1 floating、1 exhaustive-deps、1 unused-disable）；promise 类均补失败路径；`pnpm lint:prune` 后基线为空（`{}`），`pnpm lint` 0 error / 4 warning｜证据 `audit-evidence/R14-19.md` | 已完成（2026-12-22，R14-19）｜16 处 error 全修（9 unused-vars、4 promise、1 floating、1 exhaustive-deps、1 unused-disable）；promise 类均补失败路径；`pnpm lint:prune` 后基线为空（`{}`），`pnpm lint` 0 error / 4 warning｜证据 `audit-evidence/R14-19.md` |
+| T8.6 | 补齐 `api-client` / `ui-tokens` 的 tsconfig 与 typecheck | 已完成（2026-12-22，R14-19）｜两包补 `tsconfig.json`（api-client 补 `lib: [ES2022, DOM]`）+ `typecheck` 脚本 + `scripts/tsc-noemit.mjs`（解析 pnpm 提升位 tsc，避免改 lockfile）；eslint 类型感知块扩到 `packages/*/src/**/*.ts`；`pnpm -r typecheck` 7/8 包全绿（ui-tokens 无 src，显式跳过并打印原因）｜证据 `audit-evidence/R14-19.md` | 已完成（2026-12-22，R14-19）｜两包补 `tsconfig.json`（api-client 补 `lib: [ES2022, DOM]`）+ `typecheck` 脚本 + `scripts/tsc-noemit.mjs`（解析 pnpm 提升位 tsc，避免改 lockfile）；eslint 类型感知块扩到 `packages/*/src/**/*.ts`；`pnpm -r typecheck` 7/8 包全绿（ui-tokens 无 src，显式跳过并打印原因）｜证据 `audit-evidence/R14-19.md` |
+| T8.7 | Dart 侧增量格式门禁（`dart format`） | 已完成（2026-12-22，R14-19）｜新增 `scripts/check-dart-format-changed.mjs`（策略对齐 T8.2：只查变更文件、跳过 `.g/.freezed/.gr/.config`、分批 60 文件、`.bat` 走 cmd.exe 回退）+ 根脚本 `format:dart:check` + `ci.yml` flutter-analyze 步骤（补 `fetch-depth: 0`）；阳性对照（故意写坏格式）退出 1，证明非空转｜证据 `audit-evidence/R14-19.md` | 已完成（2026-12-22，R14-19）｜新增 `scripts/check-dart-format-changed.mjs`（策略对齐 T8.2：只查变更文件、跳过 `.g/.freezed/.gr/.config`、分批 60 文件、`.bat` 走 cmd.exe 回退）+ 根脚本 `format:dart:check` + `ci.yml` flutter-analyze 步骤（补 `fetch-depth: 0`）；阳性对照（故意写坏格式）退出 1，证明非空转｜证据 `audit-evidence/R14-19.md` |
 
 ## 二次验证 / 审阅遗留（跨会话必读）
 

@@ -9,6 +9,10 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  # R14-17 i18n：壳层文案中英切换（Material/Cupertino 内置文案一并本地化）
+  flutter_localizations:
+    sdk: flutter
+  intl: ^0.20.2
   http: ^1.2.2
   file_picker: ^8.1.2
   path: ^1.9.0
@@ -27,6 +31,7 @@ dependencies:
   # 系统推送（opt-in）：无 Firebase 工程时构建仍可用，运行时回落 local 占位令牌
   firebase_core: ^3.8.0
   firebase_messaging: ^15.1.5
+  image_picker: ^1.2.4
 
 dev_dependencies:
   flutter_test:

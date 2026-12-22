@@ -23,6 +23,25 @@ paths:
       responses:
         "201":
           description: Created
+  /api/v1/exams:
+    get:
+      summary: 检查记录列表（V13-18；type 存原名称，typeCode 六值编码）
+      parameters:
+        - name: patientId
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: OK
+    post:
+      summary: >-
+        新建检查记录（幂等）：同 patientId + clientRecordKey
+        （exam|日期|typeCode）命中已有行时返回 duplicate=true，不新增、不覆盖。
+        reportPath 只存报告索引，原件按「用完即删」删除后索引保留。
+      responses:
+        "201":
+          description: Created（含 duplicate 标记）
   /api/v1/medications:
     get:
       summary: 用药记录

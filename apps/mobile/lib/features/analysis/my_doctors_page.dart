@@ -59,6 +59,7 @@ class _MyDoctorsPageState extends State<MyDoctorsPage> {
   final _dekCtrl = TextEditingController();
   bool _useWrappedDek = false;
   final Set<String> _picked = {'labs', 'symptoms'};
+
   /// T5：全部来自真实 API（此前为硬编码演示数据）
   List<Map<String, dynamic>> _grants = [];
   List<Map<String, dynamic>> _notes = [];
@@ -297,7 +298,8 @@ class _MyDoctorsPageState extends State<MyDoctorsPage> {
                 border: Border.all(color: context.ibd.warning),
               ),
               child: Text(_loadError!,
-                  style: TextStyle(fontSize: 12, color: context.ibd.textSecondary)),
+                  style: TextStyle(
+                      fontSize: 12, color: context.ibd.textSecondary)),
             ),
             TextButton(
               onPressed: _loading ? null : _loadAll,
@@ -325,9 +327,8 @@ class _MyDoctorsPageState extends State<MyDoctorsPage> {
             return Card(
               child: ListTile(
                 dense: true,
-                title: Text(code != null
-                    ? '授权码 $code'
-                    : '医生 ${g['doctorId'] ?? ''}'),
+                title: Text(
+                    code != null ? '授权码 $code' : '医生 ${g['doctorId'] ?? ''}'),
                 subtitle: Text(
                   '范围 $scopeText · 过期 $expiresAt · $statusText',
                 ),
@@ -341,13 +342,13 @@ class _MyDoctorsPageState extends State<MyDoctorsPage> {
             );
           }),
           const SizedBox(height: 20),
-          const Text('医生建议',
+          const Text('医生留言',
               style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
           const SizedBox(height: 8),
           if (!_loading && _notes.isEmpty)
             const IbdEmptyInline(
               icon: Icons.forum_outlined,
-              message: '还没有医生建议。医生通过授权查看后会在这里留言。',
+              message: '还没有医生留言。医生通过授权查看后会在这里留言。',
             ),
           ..._notes.map(
             (n) => Card(

@@ -31,6 +31,8 @@
     "format": "prettier --write .",
     "format:check": "node scripts/check-format-changed.mjs",
     "format:check:all": "prettier --check .",
+    "format:dart:check": "node scripts/check-dart-format-changed.mjs",
+    "format:dart:check:all": "node scripts/check-dart-format-changed.mjs --all",
     "secrets:scan": "node scripts/scan-secrets.mjs",
     "pr:guard": "node scripts/pr-guard.mjs",
     "pr:guard:smoke": "node scripts/pr-guard-smoke.mjs",

@@ -13,7 +13,11 @@ Map<String, dynamic> normalizeParseLabItem(Map<dynamic, dynamic> raw) {
       : double.tryParse('${raw['value'] ?? ''}'.trim());
   // C4：NaN/Infinity 不是合法检验值；定性结果保留原文（value_text）。
   final valueNum = (parsed != null && parsed.isFinite) ? parsed : null;
-  final valueText = _str(raw['value_text']) ?? _str(raw['valueText']);
+  // V13-10：解析层没给原文时，用原始 value 文本兜底（如 `>1800`），
+  // 否则这类值会被当成空值丢掉。
+  final valueText = _str(raw['value_text']) ??
+      _str(raw['valueText']) ??
+      (valueNum == null ? _str(raw['value']) : null);
   final unit = _str(raw['unit']) ?? '';
   final refMin = _num(raw['refMin'] ?? raw['ref_min']);
   final refMax = _num(raw['refMax'] ?? raw['ref_max']);
@@ -26,6 +30,11 @@ Map<String, dynamic> normalizeParseLabItem(Map<dynamic, dynamic> raw) {
     'unit': unit,
     'refMin': refMin,
     'refMax': refMax,
+    // V13-11：解析追溯字段（引擎未给则为 null，不填 0）。
+    'confidence': _num(raw['confidence']),
+    'aliasesHit': _str(raw['aliasesHit'] ?? raw['aliases_hit']),
+    'sourcePdf': _str(raw['sourcePdf'] ?? raw['source_pdf']),
+    'corrected': raw['corrected'] == true || raw['corrected'] == 1,
   };
 }
 

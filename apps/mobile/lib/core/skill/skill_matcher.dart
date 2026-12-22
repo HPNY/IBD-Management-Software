@@ -47,6 +47,10 @@ SkillMatchResult matchSkill(String text, Map<String, dynamic> skill) {
     matched += 1;
     final refMin = (rule['refMin'] as num?)?.toDouble();
     final refMax = (rule['refMax'] as num?)?.toDouble();
+    // V13-11：追溯字段。本地规则是确定性的（正则命中才算匹配），
+    // 因此 confidence 记 1.0；aliasesHit 记录报告文本里实际出现的别名，
+    // 便于事后判断「这条是靠哪个别名命中的」。
+    final aliasHits = _aliasHits(text, rule);
     items.add({
       'nameNorm': name,
       'nameRaw': rule['nameRaw'] ?? name,
@@ -56,6 +60,9 @@ SkillMatchResult matchSkill(String text, Map<String, dynamic> skill) {
       'refMin': refMin,
       'refMax': refMax,
       'flag': _flagOf(value, refMin, refMax),
+      'confidence': 1.0,
+      'aliasesHit': aliasHits.isEmpty ? null : aliasHits.join('、'),
+      'sourcePdf': rule['sourcePdf'],
     });
   }
   return SkillMatchResult(
@@ -63,6 +70,23 @@ SkillMatchResult matchSkill(String text, Map<String, dynamic> skill) {
     matchedRules: matched,
     totalRules: rules.length,
   );
+}
+
+/// 报告文本中实际出现的别名（长度 ≥2，避免单字误命中）。
+List<String> _aliasHits(String text, Map<String, dynamic> rule) {
+  final raw = rule['aliases'] ?? rule['alias'];
+  final aliases = <String>[];
+  if (raw is String) {
+    aliases.add(raw);
+  } else if (raw is List) {
+    for (final a in raw) {
+      if (a is String) aliases.add(a);
+    }
+  }
+  return [
+    for (final a in aliases)
+      if (a.trim().length >= 2 && text.contains(a.trim())) a.trim(),
+  ];
 }
 
 String? _flagOf(double value, double? refMin, double? refMax) {

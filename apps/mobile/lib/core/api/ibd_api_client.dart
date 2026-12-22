@@ -104,9 +104,8 @@ class IbdApiClient {
         if (auth) ...session.authHeaders(),
         ...?headers,
       };
-      final encoded = body == null
-          ? null
-          : (body is String ? body : jsonEncode(body));
+      final encoded =
+          body == null ? null : (body is String ? body : jsonEncode(body));
       switch (method) {
         case 'GET':
           return _client.get(uri, headers: h);
@@ -170,6 +169,65 @@ class IbdApiClient {
     return _json(res);
   }
 
+  /// V13-18：推送一条检查记录（报告索引只存字符串）。
+  ///
+  /// 服务端按 `(patientId, clientRecordKey)` 幂等：重复推送返回已有记录并带
+  /// `duplicate: true`，因此断网重传不会产生第二条。
+  Future<Map<String, dynamic>> createExam(Map<String, dynamic> payload) async {
+    final res = await _send(
+      'POST',
+      config.uri('/api/v1/exams'),
+      body: payload,
+    );
+    _ensureOk(res, 'createExam');
+    return _json(res);
+  }
+
+  /// R14-07：推送一条不良反应事件到服务端（挂在某种用药下）。
+  ///
+  /// 服务端 `POST /api/v1/medications/:id/adverse-events`，需要该用药属于
+  /// 当前用户；归属校验失败返回 404/403，由调用方计入失败、不丢本机记录。
+  Future<Map<String, dynamic>> createAdverseEvent({
+    required String medicationId,
+    required String title,
+    String severity = 'mild',
+    required String occurredAt,
+    String? notes,
+  }) async {
+    final res = await _send(
+      'POST',
+      config.uri('/api/v1/medications/${medicationId.trim()}/adverse-events'),
+      body: {
+        'title': title,
+        'severity': severity,
+        'occurredAt': occurredAt,
+        if (notes != null && notes.isNotEmpty) 'notes': notes,
+      },
+    );
+    _ensureOk(res, 'createAdverseEvent');
+    return _json(res);
+  }
+
+  Future<List<dynamic>> listAdverseEvents(String medicationId) async {
+    final res = await _send(
+      'GET',
+      config.uri('/api/v1/medications/${medicationId.trim()}/adverse-events'),
+    );
+    _ensureOk(res, 'listAdverseEvents');
+    return jsonDecode(utf8.decode(res.bodyBytes)) as List<dynamic>;
+  }
+
+  Future<List<dynamic>> listExams({String? patientId}) async {
+    final res = await _send(
+      'GET',
+      config.uri(
+        '/api/v1/exams${patientId == null || patientId.isEmpty ? '' : '?patientId=$patientId'}',
+      ),
+    );
+    _ensureOk(res, 'listExams');
+    return jsonDecode(utf8.decode(res.bodyBytes)) as List<dynamic>;
+  }
+
   Future<PresignResult> presign({
     required String filename,
     String contentType = 'application/octet-stream',
@@ -205,7 +263,8 @@ class IbdApiClient {
     final res = await _client.send(streamed);
     final body = await res.stream.bytesToString();
     if (res.statusCode < 200 || res.statusCode >= 300) {
-      throw IbdApiException('upload failed: HTTP ${res.statusCode}', body: body);
+      throw IbdApiException('upload failed: HTTP ${res.statusCode}',
+          body: body);
     }
   }
 
@@ -326,7 +385,8 @@ class IbdApiClient {
 
   Future<Map<String, dynamic>> createMedication(
       Map<String, dynamic> body) async {
-    final res = await _send('POST', config.uri('/api/v1/medications'), body: body);
+    final res =
+        await _send('POST', config.uri('/api/v1/medications'), body: body);
     _ensureOk(res, 'createMedication');
     return _json(res);
   }
@@ -340,7 +400,8 @@ class IbdApiClient {
   Future<List<dynamic>> geoPosts(String city) async {
     final res = await _send(
       'GET',
-      config.uri('/api/v1/geo-community/posts?city=${Uri.encodeComponent(city)}'),
+      config
+          .uri('/api/v1/geo-community/posts?city=${Uri.encodeComponent(city)}'),
     );
     _ensureOk(res, 'geoPosts');
     return _json(res) as List<dynamic>;
@@ -367,7 +428,8 @@ class IbdApiClient {
   Future<Map<String, dynamic>> drugReviewSummary(String drug) async {
     final res = await _send(
       'GET',
-      config.uri('/api/v1/drug-reviews/summary?drug=${Uri.encodeComponent(drug)}'),
+      config.uri(
+          '/api/v1/drug-reviews/summary?drug=${Uri.encodeComponent(drug)}'),
     );
     _ensureOk(res, 'drugReviewSummary');
     return _json(res);
@@ -426,14 +488,20 @@ class IbdApiClient {
     final dynamic data = jsonDecode(utf8.decode(res.bodyBytes));
     final List<dynamic> list = data is List
         ? data
-        : (data is Map ? (data['items'] ?? data['notes'] ?? data['audits'] ?? data['grants'] ?? const []) as List<dynamic> : const []);
+        : (data is Map
+            ? (data['items'] ??
+                data['notes'] ??
+                data['audits'] ??
+                data['grants'] ??
+                const []) as List<dynamic>
+            : const []);
     return list.map((e) => Map<String, dynamic>.from(e as Map)).toList();
   }
 
   Future<Map<String, dynamic>> updateMedication(
       String id, Map<String, dynamic> body) async {
-    final res = await _send('PATCH', config.uri('/api/v1/medications/$id'),
-        body: body);
+    final res =
+        await _send('PATCH', config.uri('/api/v1/medications/$id'), body: body);
     _ensureOk(res, 'updateMedication');
     return _json(res);
   }
@@ -455,7 +523,8 @@ class IbdApiClient {
     return _json(res);
   }
 
-  Future<Map<String, dynamic>> switchMedication(Map<String, dynamic> body) async {
+  Future<Map<String, dynamic>> switchMedication(
+      Map<String, dynamic> body) async {
     final res = await _send(
       'POST',
       config.uri('/api/v1/medications/switch'),
