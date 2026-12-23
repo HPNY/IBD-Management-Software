@@ -1,6 +1,8 @@
 /// 疾病活动度仪表盘（G1 PRD §2.6.1）：状态灯 / 倒计时 / 评分提取。
 library;
 
+import '../lab/lab_value.dart';
+
 /// 炎症三联：规范名 → 展示名。
 const kInflammationTrio = <MapEntry<String, String>>[
   MapEntry('超敏C反应蛋白', 'CRP'),
@@ -9,10 +11,20 @@ const kInflammationTrio = <MapEntry<String, String>>[
 ];
 
 /// 单指标灯态：green=正常 · red=偏高 · gray=无数据。
-/// 依赖 lab_items.flag（录入时按参考范围计算）；low 视为 green（非炎症升高）。
-String inflammationLight(String? flag) {
-  if (flag == null) return 'gray';
-  if (flag == 'high') return 'red';
+///
+/// 按检验项判定，「有数值且正常」与「没这项/无数值」必须分开：
+/// [labNumericFlag] 对参考范围内的正常值返回 `null`，不能仅凭 flag 判灯。
+/// - item 为空、无有效数值或无数值口径（带运算符、定性原文）→ gray；
+/// - 有数值且 flag == 'high' → red；
+/// - 其余有数值（flag 为 null / 'low' 等）→ green；low 视为非炎症升高。
+String inflammationLightOfItem(Map<String, dynamic>? item) {
+  if (item == null) return 'gray';
+  final lv = LabValue.ofRow(item);
+  final value = lv.value;
+  if (value == null || !value.isFinite || !lv.canCompare || lv.qualitative) {
+    return 'gray';
+  }
+  if (item['flag'] == 'high') return 'red';
   return 'green';
 }
 
@@ -25,9 +37,9 @@ String inflammationStateText(String light) => switch (light) {
       _ => '未测',
     };
 
-/// 从最近检验行列表挑出某规范名的最新一条 item。
+/// 从最近检验行列表挑出某规范名的最新一条 item 及其所在检验日期。
 /// labs: 每项含 items: List，item 含 nameNorm/value/unit/flag；按 date 降序传入更稳妥。
-Map<String, dynamic>? latestLabItem(
+({Map<String, dynamic> item, String date})? latestLabItemWithDate(
   List<Map<String, dynamic>> labs,
   String nameNorm,
 ) {
@@ -40,12 +52,23 @@ Map<String, dynamic>? latestLabItem(
       if (raw is! Map) continue;
       final n = '${raw['nameNorm'] ?? raw['name_norm'] ?? ''}';
       if (n == nameNorm) {
-        return Map<String, dynamic>.from(raw);
+        return (
+          item: Map<String, dynamic>.from(raw),
+          date: '${lab['date']}',
+        );
       }
     }
   }
   return null;
 }
+
+/// 从最近检验行列表挑出某规范名的最新一条 item。
+/// labs: 每项含 items: List，item 含 nameNorm/value/unit/flag；按 date 降序传入更稳妥。
+Map<String, dynamic>? latestLabItem(
+  List<Map<String, dynamic>> labs,
+  String nameNorm,
+) =>
+    latestLabItemWithDate(labs, nameNorm)?.item;
 
 /// 距下一次计划注射的天数（可为负=已过期未打）。无待打返回 null。
 int? daysUntilInjection(String? plannedDate, {DateTime? now}) {

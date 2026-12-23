@@ -6,6 +6,32 @@ import '../../core/lab/lab_value.dart';
 import '../../core/ui/state_views.dart';
 import '../../core/ui/theme.dart';
 
+/// S2-F2：把检验记录的记录级来源（labs.source 内部枚举）转成患者可读中文。
+///
+/// 患者面只区分「手工录入 / 报告解析 / 备份导入」等中文标签，不回显内部枚举：
+/// - manual / 缺省：手工录入（手工保存，或历史数据未带来源）；
+/// - skill / ai：报告解析（患者面合并本地模板与 AI 解析，三值只保留在
+///   导出与医生视图）；历史夹具里的 pdf / parse 同义归入；
+/// - import：备份导入（备份恢复缺 source 时的兜底值）；
+/// - 其它未知值：其他来源（同样不暴露原始值）。
+String _labSourceLabel(Object? raw) {
+  final code = raw?.toString().trim().toLowerCase() ?? '';
+  switch (code) {
+    case '':
+    case 'manual':
+      return '手工录入';
+    case 'skill':
+    case 'ai':
+    case 'pdf':
+    case 'parse':
+      return '报告解析';
+    case 'import':
+      return '备份导入';
+    default:
+      return '其他来源';
+  }
+}
+
 /// P0-4：检验记录管理（列表 / 编辑日期与医院 / 删除 / 合并重复）。
 ///
 /// 此前只有录入入口，错录后无法修正，也无法删除；同日重复导入只能靠重装。
@@ -413,7 +439,7 @@ class _LabRecordsPageState extends State<LabRecordsPage> {
                         ),
                         subtitle: Text(
                           '${items.length} 项 · '
-                          '来源 ${lab['source'] ?? 'manual'}',
+                          '来源 ${_labSourceLabel(lab['source'])}',
                         ),
                         childrenPadding:
                             const EdgeInsets.fromLTRB(16, 0, 8, 8),

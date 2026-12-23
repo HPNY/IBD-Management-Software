@@ -159,8 +159,8 @@ class _DashboardTabState extends State<DashboardTab> {
     String label,
   ) {
     final item = latestLabItem(_labRows, nameNorm);
-    final light =
-        item == null ? 'gray' : inflammationLight(item['flag'] as String?);
+    // 按检验项判灯：参考范围内的正常值 flag 为 null，但仍是「正常」而非未测。
+    final light = inflammationLightOfItem(item);
     // 状态词与档位都由领域层的灯态推导，页面不再各自映射颜色
     return (
       label: label,

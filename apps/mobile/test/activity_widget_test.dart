@@ -63,6 +63,12 @@ class _FakeExamRepo extends ExamRepository {
   Future<List<Map<String, dynamic>>> listAll() async => rows;
 }
 
+/// IbdMetric.status 的语义标签：期望值 = 标签 + 可选值 + 状态 + 可选日期。
+Finder _statusSemantics(String label) => find.byWidgetPredicate(
+      (w) => w is Semantics && w.properties.label == label,
+      description: 'IbdMetric.status 语义标签「$label」',
+    );
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -246,5 +252,240 @@ void main() {
     expect(find.textContaining('Limberg 好转'), findsNothing);
     expect(find.textContaining('Limberg 加重'), findsNothing);
     expect(find.textContaining('7–15 中度'), findsWidgets);
+  });
+  testWidgets('S2-F1：首页三灯 — 参考范围内正常值显示「正常」而非「未测」', (tester) async {
+    await pumpWithIdentity(
+      tester,
+      DashboardTab(
+        onOpen: (_) {},
+        injRepo: _FakeInjectionRepo(const []),
+        labRepo: _FakeLabRepo([
+          {
+            'date': '2026-12-20',
+            'items': [
+              {
+                'name_norm': '超敏C反应蛋白',
+                'value': 3.1,
+                'value_text': '3.1',
+                'value_operator': null,
+                'value_qualitative': 0,
+                'unit': 'mg/L',
+                'flag': null,
+              },
+              {
+                'name_norm': '血沉',
+                'value': 10.0,
+                'value_text': '10',
+                'value_operator': null,
+                'value_qualitative': 0,
+                'unit': 'mm/h',
+                'flag': null,
+              },
+              {
+                'name_norm': '粪便钙卫蛋白',
+                'value': 20.0,
+                'value_text': '20',
+                'value_operator': null,
+                'value_qualitative': 0,
+                'unit': 'μg/g',
+                'flag': null,
+              },
+            ],
+          },
+        ]),
+        medRepo: _FakeMedRepo(const []),
+        symptomRepo: _FakeSymptomRepo(),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(find.text('疾病活动度'), findsOneWidget);
+    expect(find.text('未测'), findsNothing);
+    expect(find.text('偏高'), findsNothing);
+    expect(find.text('正常'), findsNWidgets(3));
+    expect(_statusSemantics('CRP 正常'), findsOneWidget);
+    expect(_statusSemantics('ESR 正常'), findsOneWidget);
+    expect(_statusSemantics('钙卫 正常'), findsOneWidget);
+  });
+
+  testWidgets('S2-F1：首页三灯 — high→偏高、low→正常、缺项→未测', (tester) async {
+    await pumpWithIdentity(
+      tester,
+      DashboardTab(
+        onOpen: (_) {},
+        injRepo: _FakeInjectionRepo(const []),
+        labRepo: _FakeLabRepo([
+          {
+            'date': '2026-12-20',
+            'items': [
+              {
+                'name_norm': '超敏C反应蛋白',
+                'value': 8.0,
+                'value_text': '8',
+                'value_qualitative': 0,
+                'unit': 'mg/L',
+                'flag': 'high',
+              },
+              {
+                'name_norm': '血沉',
+                'value': 5.0,
+                'value_text': '5',
+                'value_qualitative': 0,
+                'unit': 'mm/h',
+                'flag': 'low',
+              },
+            ],
+          },
+        ]),
+        medRepo: _FakeMedRepo(const []),
+        symptomRepo: _FakeSymptomRepo(),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(find.text('偏高'), findsOneWidget);
+    expect(find.text('正常'), findsOneWidget);
+    expect(find.text('未测'), findsOneWidget);
+    expect(_statusSemantics('CRP 偏高'), findsOneWidget);
+    expect(_statusSemantics('ESR 正常'), findsOneWidget);
+    expect(_statusSemantics('钙卫 未测'), findsOneWidget);
+  });
+
+  testWidgets('S2-F1：详情页 — 正常值显示「正常」，值与日期取自同一份最新报告', (tester) async {
+    // 故意按日期正序传入（与生产倒序不同）：值与日期仍必须来自最新一份报告。
+    await pumpWithIdentity(
+      tester,
+      ActivityDetailPage(
+        labRepo: _FakeLabRepo([
+          {
+            'date': '2026-12-01',
+            'items': [
+              {
+                'name_norm': '超敏C反应蛋白',
+                'value': 5.2,
+                'value_text': '5.2',
+                'value_operator': null,
+                'value_qualitative': 0,
+                'unit': 'mg/L',
+                'flag': 'high',
+              },
+              {
+                'name_norm': '血沉',
+                'value': 25.0,
+                'value_text': '25',
+                'value_operator': null,
+                'value_qualitative': 0,
+                'unit': 'mm/h',
+                'flag': 'high',
+              },
+              {
+                'name_norm': '粪便钙卫蛋白',
+                'value': 120.0,
+                'value_text': '120',
+                'value_operator': null,
+                'value_qualitative': 0,
+                'unit': 'μg/g',
+                'flag': 'high',
+              },
+            ],
+          },
+          {
+            'date': '2026-12-20',
+            'items': [
+              {
+                'name_norm': '超敏C反应蛋白',
+                'value': 3.1,
+                'value_text': '3.1',
+                'value_operator': null,
+                'value_qualitative': 0,
+                'unit': 'mg/L',
+                'flag': null,
+              },
+              {
+                'name_norm': '血沉',
+                'value': 10.0,
+                'value_text': '10',
+                'value_operator': null,
+                'value_qualitative': 0,
+                'unit': 'mm/h',
+                'flag': null,
+              },
+              {
+                'name_norm': '粪便钙卫蛋白',
+                'value': 20.0,
+                'value_text': '20',
+                'value_operator': null,
+                'value_qualitative': 0,
+                'unit': 'μg/g',
+                'flag': null,
+              },
+            ],
+          },
+        ]),
+        medRepo: _FakeMedRepo(const []),
+        injRepo: _FakeInjectionRepo(const []),
+        examRepo: _FakeExamRepo(const []),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(find.text('炎症三联状态灯'), findsOneWidget);
+    expect(find.text('未测'), findsNothing);
+    expect(find.text('偏高'), findsNothing);
+    expect(find.text('正常'), findsNWidgets(3));
+    expect(find.text('3.1 mg/L'), findsOneWidget);
+    expect(find.text('10 mm/h'), findsOneWidget);
+    expect(find.text('20 μg/g'), findsOneWidget);
+    expect(find.text('2026-12-20'), findsNWidgets(3));
+    expect(find.text('2026-12-01'), findsNothing);
+    expect(_statusSemantics('CRP 3.1 mg/L 正常 2026-12-20'), findsOneWidget);
+    expect(_statusSemantics('ESR 10 mm/h 正常 2026-12-20'), findsOneWidget);
+    expect(_statusSemantics('钙卫 20 μg/g 正常 2026-12-20'), findsOneWidget);
+  });
+
+  testWidgets('S2-F1：详情页 — 无数值/缺项仍为「未测」，值与日期相应展示', (tester) async {
+    await pumpWithIdentity(
+      tester,
+      ActivityDetailPage(
+        labRepo: _FakeLabRepo([
+          {
+            'date': '2026-12-20',
+            'items': [
+              {
+                'name_norm': '超敏C反应蛋白',
+                'value': 3.1,
+                'value_text': '3.1',
+                'value_operator': null,
+                'value_qualitative': 0,
+                'unit': 'mg/L',
+                'flag': null,
+              },
+              {
+                'name_norm': '血沉',
+                'value': null,
+                'value_text': '>15',
+                'value_operator': '>',
+                'value_qualitative': 0,
+                'unit': 'mm/h',
+                'flag': null,
+              },
+            ],
+          },
+        ]),
+        medRepo: _FakeMedRepo(const []),
+        injRepo: _FakeInjectionRepo(const []),
+        examRepo: _FakeExamRepo(const []),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(find.text('正常'), findsOneWidget);
+    expect(find.text('未测'), findsNWidgets(2));
+    expect(find.text('偏高'), findsNothing);
+    expect(find.text('—'), findsOneWidget);
+    expect(find.text('暂无数据'), findsOneWidget);
+    expect(_statusSemantics('CRP 3.1 mg/L 正常 2026-12-20'), findsOneWidget);
+    expect(_statusSemantics('ESR >15 mm/h 未测 2026-12-20'), findsOneWidget);
+    expect(_statusSemantics('钙卫 — 未测 暂无数据'), findsOneWidget);
   });
 }

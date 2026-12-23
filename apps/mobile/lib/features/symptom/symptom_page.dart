@@ -111,7 +111,8 @@ class _SymptomPageState extends State<SymptomPage> with WidgetsBindingObserver {
   // 应用退到后台时补写一次；下次进入当日打卡时恢复，保存成功后清除。
   // 草稿只存本机，不上传；取不到存储时静默降级。
   static const _draftKey = 'ibd_checkin_draft_v1';
-  DateTime? _lastDraftWrite;
+  static const _draftThrottle = Duration(milliseconds: 800);
+  Timer? _draftTrailTimer;
   DateTime? _draftSavedAt;
   bool _draftRestored = false;
 
@@ -275,8 +276,6 @@ class _SymptomPageState extends State<SymptomPage> with WidgetsBindingObserver {
     });
   }
 
-  /// 标记"有未保存改动"，并按 800ms 节流落盘草稿。
-  /// 不用 Timer：避免 widget 测试里留下 pending timer，也避免 dispose 竞态。
   /// U8：Bristol 选项同时被读屏（Semantics.onTap）与手指（InkWell.onTap）触发，
   /// 两处共用同一个处理器，避免重复 setState 造成状态不一致。
   void _selectStoolType(int type) {
@@ -287,15 +286,23 @@ class _SymptomPageState extends State<SymptomPage> with WidgetsBindingObserver {
     });
   }
 
+  /// 取消尚未触发的尾部草稿写（窗口内改动已由调用方立即补写/清除时）。
+  void _cancelDraftTrailTimer() {
+    _draftTrailTimer?.cancel();
+    _draftTrailTimer = null;
+  }
+
+  /// 标记"有未保存改动"：草稿按 800ms 固定窗口节流落盘。
+  /// leading：窗口首帧立即写一次；trailing：窗口内后续改动不追加写入，
+  /// 由窗口结束时已排定的 Timer 读取最新快照补写一次（每次 onChanged
+  /// 至多触发 1 次尾部写，不产生写入风暴）。
   void _markDirty() {
     _saved = false;
-    final now = DateTime.now();
-    final last = _lastDraftWrite;
-    if (last != null &&
-        now.difference(last) < const Duration(milliseconds: 800)) {
-      return;
-    }
-    _lastDraftWrite = now;
+    if (_draftTrailTimer != null) return;
+    _draftTrailTimer = Timer(_draftThrottle, () {
+      _draftTrailTimer = null;
+      unawaited(_persistDraft());
+    });
     unawaited(_persistDraft());
   }
 
@@ -444,6 +451,7 @@ class _SymptomPageState extends State<SymptomPage> with WidgetsBindingObserver {
   }
 
   Future<void> _clearDraft() async {
+    _cancelDraftTrailTimer();
     final sp = await _prefs();
     if (sp != null) {
       try {
@@ -462,6 +470,14 @@ class _SymptomPageState extends State<SymptomPage> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    final pending = _draftTrailTimer;
+    _draftTrailTimer = null;
+    if (pending != null) {
+      // 窗口内还有未落盘的尾部编辑：取消失效的 Timer，立即补写最新快照。
+      // _persistDraft 在 unmounted 后只写存储、不调用 setState。
+      pending.cancel();
+      unawaited(_persistDraft());
+    }
     super.dispose();
   }
 
@@ -470,6 +486,8 @@ class _SymptomPageState extends State<SymptomPage> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.detached) {
+      // 已写出最新快照，取消尚未触发的尾部写，避免恢复后重复写一次。
+      _cancelDraftTrailTimer();
       unawaited(_persistDraft());
     }
   }
@@ -610,9 +628,10 @@ class _SymptomPageState extends State<SymptomPage> with WidgetsBindingObserver {
           ),
         ),
       );
-      // U13 补（lead）：_markDirty 的 800ms 节流只写首帧、没有 trailing 写，
-      // 失败时草稿可能还停在拖动前的旧值（如刚打开开关时的 fatigue=0）。
-      // 写库失败后强制把当前表单快照落一次草稿，保证「已填内容仍保留」不只是界面上的。
+      // U13 补（lead）：写库失败不丢已填内容，强制把当前表单快照落一次草稿，
+      // 保证「已填内容仍保留」不只是界面上的。先取消窗口内排队的尾部写：
+      // 这次 await 已写出最新快照，无需 800ms 后再写一次。
+      _cancelDraftTrailTimer();
       await _persistDraft();
     }
   }

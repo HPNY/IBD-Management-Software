@@ -874,13 +874,10 @@ class _LabEntryPageState extends State<LabEntryPage> {
       });
     }
 
-    if (items.isEmpty) {
-      setState(
-        () => _error = '请至少填写一项检验结果（纯数值、>1800 这类运算符值、阴性这类定性原文均可）',
-      );
-      return;
-    }
-
+    // S2-F3：先校验日期、再校验 items。两者同时不合法时若先报「请至少
+    // 填写一项检验结果」，用户补完检验项后才会看到日期错误，等于被隐藏。
+    // 日期非法时优先给日期文案（行内 _error + SnackBar）；日期合法而空表
+    // 仍走原有 items 提示。
     // P0-4：日期入库前归一 + 校验。直接复用 core/lab/lab_date.dart 的
     // normalizeLabDate（内部 _validDate 拒 2024-02-30、年份 1990–2100），
     // 与记录页 lab_records_page.dart 同源，不再维护第二套正则。
@@ -895,6 +892,14 @@ class _LabEntryPageState extends State<LabEntryPage> {
       );
       return;
     }
+
+    if (items.isEmpty) {
+      setState(
+        () => _error = '请至少填写一项检验结果（纯数值、>1800 这类运算符值、阴性这类定性原文均可）',
+      );
+      return;
+    }
+
     // 把 2024/3/5 这类合法变体回写成规范 ISO，让用户看见实际入库值。
     if (_dateCtrl.text.trim() != dateIso) {
       _dateCtrl.text = dateIso;

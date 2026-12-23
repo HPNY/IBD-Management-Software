@@ -77,28 +77,23 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
     String nameNorm,
     String label,
   ) {
-    final item = latestLabItem(_labRows, nameNorm);
-    if (item == null) {
+    // 值与日期必须来自同一份最新报告：与 latestLabItem 同口径按日期倒序取。
+    final latest = latestLabItemWithDate(_labRows, nameNorm);
+    if (latest == null) {
       return (label: label, value: null, date: null, light: 'gray');
     }
-    // 找到 item 所在 lab 的日期
-    String? date;
-    for (final lab in _labRows) {
-      final items = lab['items'];
-      if (items is List &&
-          items.any((e) =>
-              e is Map && '${e['nameNorm'] ?? e['name_norm']}' == nameNorm)) {
-        date = '${lab['date']}';
-        break;
-      }
-    }
+    final item = latest.item;
+    final display = labValueDisplay(item);
+    final unit = '${item['unit'] ?? ''}'.trim();
+    final value = display.isEmpty
+        ? null
+        : (unit.isEmpty ? display : '$display $unit');
     return (
       label: label,
       // V13-10：原文原样展示（`>1800` / `阴性`）。
-      value:
-          '${labValueDisplay(item)}${item['unit'] == null ? '' : ' ${item['unit']}'}',
-      date: date,
-      light: inflammationLight(item['flag'] as String?),
+      value: value,
+      date: latest.date,
+      light: inflammationLightOfItem(item),
     );
   }
 
