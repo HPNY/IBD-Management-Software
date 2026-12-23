@@ -5,6 +5,8 @@
 /// 规则表的禁词自述，属于元说明而非对患者的建议。
 ///
 /// 判定口径（与验收一致）：全仓 UI 文案 grep 下列短语 0 命中。
+/// 命中判定只作为测试守卫（`test/support/advisory_copy_guard.dart`）存在，
+/// 不进入 lib 运行时：摘要对患者/医生原文只做原样搬运，不能拦截或改写。
 const List<String> kAdvisoryPhrases = <String>[
   '建议复查',
   '建议近期',
@@ -38,7 +40,3 @@ const List<String> kInterpretationPages = <String>[
 
 /// 提示语句式：出现症状变化时引导「复诊时向医生出示」，不给项目与时间。
 const String kShowToDoctorPhrase = '复诊时向医生出示';
-
-/// 返回 [text] 命中的建议性措辞（空列表表示合规）。
-List<String> advisoryHitsIn(String text) =>
-    kAdvisoryPhrases.where(text.contains).toList(growable: false);

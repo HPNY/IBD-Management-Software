@@ -7,6 +7,29 @@ import '../../core/medication/monitoring_frequency.dart';
 import '../../core/ui/state_views.dart';
 import '../../core/ui/theme.dart';
 
+/// U1：用药变更史 / 用药监测长列表的分批渲染页大小。
+///
+/// 两个区块都嵌在用药页的 `ListView(children: [...])` 里，只能以 `Column` 形态作为
+/// 单个子节点存在；在不改父页结构的前提下不做嵌套滚动，改为「首批只构建本页条数，
+/// 其余由『显示更多』按页追加」，首帧构建数有界，最终可展开到全部条目。
+const int kMedicationHistoryPageSize = 20;
+
+/// U1：变更史「显示更多」按钮的 key（测试定位用）。
+const ValueKey<String> kMedicationChangeShowMoreKey =
+    ValueKey<String>('medication-change-show-more');
+
+/// U1：监测清单「显示更多」按钮的 key（测试定位用）。
+const ValueKey<String> kMonitoringShowMoreKey =
+    ValueKey<String>('monitoring-show-more');
+
+/// U1：当前方案 Chip 的「展开其余」按钮 key（测试定位用）。
+const ValueKey<String> kMedicationChangePlanMoreKey =
+    ValueKey<String>('medication-change-plan-more');
+
+/// U1：不一致条目「展开其余」按钮 key（测试定位用）。
+const ValueKey<String> kMedicationChangeIssueMoreKey =
+    ValueKey<String>('medication-change-issue-more');
+
 /// V13-22：用药变更史（七类）区块。
 ///
 /// 变更史记「方案变化」，与「每一次给药」的注射记录分开（PRD §2.2.5）：
@@ -34,6 +57,15 @@ class _MedicationChangeSectionState extends State<MedicationChangeSection> {
   List<MedicationPlanIssue> _issues = const [];
   List<MedicationChangeEntry> _plan = const [];
   bool _loading = true;
+
+  /// U1：当前最多渲染多少条变更记录（首帧 [kMedicationHistoryPageSize]，点「显示更多」按页追加）。
+  int _visibleCount = kMedicationHistoryPageSize;
+
+  /// U1：当前方案 Chip 的渲染上限：条数随「不同药名数」增长，同样可能随多年用药史变大。
+  int _visiblePlanCount = kMedicationHistoryPageSize;
+
+  /// U1：不一致条目的渲染上限：每条不一致对应一种药物，按页展开。
+  int _visibleIssueCount = kMedicationHistoryPageSize;
 
   @override
   void initState() {
@@ -93,9 +125,35 @@ class _MedicationChangeSectionState extends State<MedicationChangeSection> {
     }
   }
 
+  void _showMore() {
+    setState(() => _visibleCount += kMedicationHistoryPageSize);
+  }
+
+  void _showMorePlan() {
+    setState(() => _visiblePlanCount += kMedicationHistoryPageSize);
+  }
+
+  void _showMoreIssues() {
+    setState(() => _visibleIssueCount += kMedicationHistoryPageSize);
+  }
+
   @override
   Widget build(BuildContext context) {
     final counts = countByMedicationChangeType(_entries);
+    // U1：只构建前 `_visibleCount` 条（有界），其余由「显示更多」按页追加，顺序不变。
+    final visibleEntries = _entries.length <= _visibleCount
+        ? _entries
+        : _entries.sublist(0, _visibleCount);
+    final hiddenEntries = _entries.length - visibleEntries.length;
+    // U1：摘要/不一致列表同样只渲染前若干项；完整数据仍保留在内存中，可展开查看。
+    final visiblePlan = _plan.length <= _visiblePlanCount
+        ? _plan
+        : _plan.sublist(0, _visiblePlanCount);
+    final hiddenPlan = _plan.length - visiblePlan.length;
+    final visibleIssues = _issues.length <= _visibleIssueCount
+        ? _issues
+        : _issues.sublist(0, _visibleIssueCount);
+    final hiddenIssues = _issues.length - visibleIssues.length;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -151,13 +209,24 @@ class _MedicationChangeSectionState extends State<MedicationChangeSection> {
                   ),
                 ),
                 const SizedBox(height: 4),
-                for (final issue in _issues)
+                for (final issue in visibleIssues)
                   Text(
                     '· ${issue.label}',
                     style: TextStyle(
                       fontSize: 12,
                       color: Colors.orange.shade900,
                     ),
+                  ),
+                if (hiddenIssues > 0)
+                  TextButton(
+                    key: kMedicationChangeIssueMoreKey,
+                    onPressed: _showMoreIssues,
+                    style: TextButton.styleFrom(
+                      padding: EdgeInsets.zero,
+                      minimumSize: const Size(0, 32),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: Text('展开其余 $hiddenIssues 处不一致'),
                   ),
                 const SizedBox(height: 4),
                 const Text(
@@ -178,12 +247,19 @@ class _MedicationChangeSectionState extends State<MedicationChangeSection> {
             spacing: 6,
             runSpacing: 6,
             children: [
-              for (final entry in _plan)
+              for (final entry in visiblePlan)
                 Chip(
                   visualDensity: VisualDensity.compact,
                   label: Text(
                     '${entry.drug} · ${medicationPlanStateOf(entry.type).label}',
                   ),
+                ),
+              if (hiddenPlan > 0)
+                ActionChip(
+                  key: kMedicationChangePlanMoreKey,
+                  visualDensity: VisualDensity.compact,
+                  label: Text('展开其余 $hiddenPlan 个方案'),
+                  onPressed: _showMorePlan,
                 ),
             ],
           ),
@@ -196,7 +272,7 @@ class _MedicationChangeSectionState extends State<MedicationChangeSection> {
           ),
         if (!_loading && _entries.isEmpty)
           const Text('暂无变更记录。首次开始用药、调量、换途径、暂停或恢复都可以记一条。'),
-        for (final entry in _entries)
+        for (final entry in visibleEntries)
           Container(
             margin: const EdgeInsets.only(bottom: 8),
             padding: const EdgeInsets.all(12),
@@ -251,6 +327,25 @@ class _MedicationChangeSectionState extends State<MedicationChangeSection> {
                     style: TextStyle(
                         fontSize: 12, color: context.ibd.textSecondary),
                   ),
+              ],
+            ),
+          ),
+        if (hiddenEntries > 0)
+          Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  '已显示 ${visibleEntries.length} / ${_entries.length} 条，按日期从近到远',
+                  style:
+                      TextStyle(fontSize: 12, color: context.ibd.textSecondary),
+                ),
+                TextButton.icon(
+                  key: kMedicationChangeShowMoreKey,
+                  onPressed: _showMore,
+                  icon: const Icon(Icons.expand_more_rounded, size: 18),
+                  label: Text('显示更多（还有 $hiddenEntries 条）'),
+                ),
               ],
             ),
           ),
@@ -462,6 +557,9 @@ class _MonitoringSectionState extends State<MonitoringSection> {
   List<Map<String, dynamic>> _rows = const [];
   bool _loading = true;
 
+  /// U1：当前最多渲染多少项监测（首帧 [kMedicationHistoryPageSize]，点「显示更多」按页追加）。
+  int _visibleCount = kMedicationHistoryPageSize;
+
   @override
   void initState() {
     super.initState();
@@ -528,6 +626,10 @@ class _MonitoringSectionState extends State<MonitoringSection> {
     }
   }
 
+  void _showMore() {
+    setState(() => _visibleCount += kMedicationHistoryPageSize);
+  }
+
   @override
   Widget build(BuildContext context) {
     // V13-29：逾期的排前面，顶部给出计数；只提示，不改排期。
@@ -549,6 +651,11 @@ class _MonitoringSectionState extends State<MonitoringSection> {
         return '${a.row['drug']}${a.row['item']}'
             .compareTo('${b.row['drug']}${b.row['item']}');
       });
+    // U1：只构建前 `_visibleCount` 项（有界），其余由「显示更多」按页追加；排序口径与样式不变。
+    final visibleOrdered = ordered.length <= _visibleCount
+        ? ordered
+        : ordered.sublist(0, _visibleCount);
+    final hidden = ordered.length - visibleOrdered.length;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -595,10 +702,29 @@ class _MonitoringSectionState extends State<MonitoringSection> {
           ),
         if (!_loading && _rows.isEmpty)
           const Text('暂无监测项。可按医嘱添加肝功能、血脂、结核/乙肝筛查等。'),
-        for (final entry in ordered)
+        for (final entry in visibleOrdered)
           _MonitoringCard(
             row: entry.row,
             onReview: _loading ? null : () => _review(entry.row),
+          ),
+        if (hidden > 0)
+          Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  '已显示 ${visibleOrdered.length} / ${ordered.length} 项（逾期的排前面）',
+                  style:
+                      TextStyle(fontSize: 12, color: context.ibd.textSecondary),
+                ),
+                TextButton.icon(
+                  key: kMonitoringShowMoreKey,
+                  onPressed: _showMore,
+                  icon: const Icon(Icons.expand_more_rounded, size: 18),
+                  label: Text('显示更多（还有 $hidden 项）'),
+                ),
+              ],
+            ),
           ),
       ],
     );

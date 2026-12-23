@@ -112,6 +112,42 @@ class _FollowupPageState extends State<FollowupPage> {
 
   @override
   Widget build(BuildContext context) {
+    // U1：固定不变的头部提示 / 错误条 / 空态。
+    final leading = <Widget>[
+      const _Hint(),
+      const SizedBox(height: 8),
+      // P1-5：行内错误条（原来是一行橙色 Text，无重试）。
+      if (_error != null)
+        IbdInlineError(
+          message: _error!,
+          detail: _error,
+          onRetry: _read,
+        ),
+      // P1-5：读取失败时不再同时显示「还没有复查提醒」空态。
+      if (_entries.isEmpty && _error == null)
+        const Padding(
+          padding: EdgeInsets.symmetric(vertical: 40),
+          child: Text(
+            '还没有复查提醒。\n添加复查项目与日期后，首页会显示倒计时。',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Colors.grey, height: 1.6),
+          ),
+        ),
+    ];
+    // U1：尾部按钮与说明同样是固定项，顺序不变。
+    final trailing = <Widget>[
+      const SizedBox(height: 16),
+      FilledButton.icon(
+        onPressed: () => _edit(),
+        icon: const Icon(Icons.event_repeat_outlined),
+        label: const Text('添加复查提醒'),
+      ),
+      const SizedBox(height: 12),
+      const Text(
+        '复查项目与频率请遵医嘱；本应用不自动给出复查时间，到期只做提示。',
+        style: TextStyle(fontSize: 12, color: Colors.grey, height: 1.5),
+      ),
+    ];
     return Scaffold(
       appBar: AppBar(
         title: const Text('复查提醒'),
@@ -125,42 +161,19 @@ class _FollowupPageState extends State<FollowupPage> {
       ),
       body: _busy
           ? const IbdLoadingView(label: '正在读取复查提醒…')
-          : ListView(
+          // U1：复查条目改用 ListView.builder 按需构建：只构建视口（含缓存区）内的卡片，
+          // 不再在每次 build 时把所有条目一次性构造成 widget；最终仍可滚动到全部条目。
+          : ListView.builder(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-              children: [
-                const _Hint(),
-                const SizedBox(height: 8),
-                // P1-5：行内错误条（原来是一行橙色 Text，无重试）。
-                if (_error != null)
-                  IbdInlineError(
-                    message: _error!,
-                    detail: _error,
-                    onRetry: _read,
-                  ),
-                // P1-5：读取失败时不再同时显示「还没有复查提醒」空态。
-                if (_entries.isEmpty && _error == null)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 40),
-                    child: Text(
-                      '还没有复查提醒。\n添加复查项目与日期后，首页会显示倒计时。',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: Colors.grey, height: 1.6),
-                    ),
-                  ),
-                for (final e in _entries) _entryCard(e),
-                const SizedBox(height: 16),
-                FilledButton.icon(
-                  onPressed: () => _edit(),
-                  icon: const Icon(Icons.event_repeat_outlined),
-                  label: const Text('添加复查提醒'),
-                ),
-                const SizedBox(height: 12),
-                const Text(
-                  '复查项目与频率请遵医嘱；本应用不自动给出复查时间，到期只做提示。',
-                  style:
-                      TextStyle(fontSize: 12, color: Colors.grey, height: 1.5),
-                ),
-              ],
+              itemCount: leading.length + _entries.length + trailing.length,
+              itemBuilder: (context, index) {
+                if (index < leading.length) return leading[index];
+                final entryIndex = index - leading.length;
+                if (entryIndex < _entries.length) {
+                  return _entryCard(_entries[entryIndex]);
+                }
+                return trailing[entryIndex - _entries.length];
+              },
             ),
     );
   }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/db/repositories.dart';
 import '../../core/notify/reminder_scheduler.dart';
+import '../../core/ui/cards.dart';
 import '../../core/ui/record_actions.dart';
 import '../../core/ui/state_views.dart';
 import '../../core/ui/theme.dart';
@@ -164,6 +165,15 @@ class _MedicationPageState extends State<MedicationPage> {
       '${med['drug_name']} ${med['dosage']} · ${med['frequency'] ?? ''} · '
       '${med['start_date']}';
 
+  /// U2：区块标题统一走共享 [IbdSectionHeader]；说明行保留在本页标题下方。
+  Widget _sectionSubtitle(String text) => Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Text(
+          text,
+          style: TextStyle(fontSize: 12, color: context.ibd.textSecondary),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     final injDrugs = <String, Map<String, dynamic>>{};
@@ -202,9 +212,9 @@ class _MedicationPageState extends State<MedicationPage> {
             if (_error != null)
               IbdInlineError(message: _error!, onRetry: _load),
             // —— 注射 / 生物制剂（来自注射排期）——
-            _SectionHeader(
-              title: '注射用药',
-              subtitle: '来自「注射排期」的药品',
+            IbdSectionHeader(
+              '注射用药',
+              padding: const EdgeInsets.only(bottom: 2),
               trailing: TextButton(
                 onPressed: () {
                   Navigator.of(context).push(
@@ -214,6 +224,7 @@ class _MedicationPageState extends State<MedicationPage> {
                 child: const Text('去排期'),
               ),
             ),
+            _sectionSubtitle('来自「注射排期」的药品'),
             if (injDrugs.isEmpty)
               _EmptyHint(
                 text: '暂无注射计划',
@@ -229,9 +240,9 @@ class _MedicationPageState extends State<MedicationPage> {
             const SizedBox(height: 20),
 
             // —— 当前日常用药 ——
-            _SectionHeader(
-              title: '当前用药',
-              subtitle: '${_currentMeds.length} 项（口服/其他）',
+            IbdSectionHeader(
+              '当前用药',
+              padding: const EdgeInsets.only(bottom: 2),
               trailing: TextButton(
                 onPressed: () {
                   Navigator.of(context).push(
@@ -243,6 +254,7 @@ class _MedicationPageState extends State<MedicationPage> {
                 child: const Text('服药打卡'),
               ),
             ),
+            _sectionSubtitle('${_currentMeds.length} 项（口服/其他）'),
             if (_currentMeds.isEmpty) const _EmptyHint(text: '可点右下角添加日常用药'),
             ..._currentMeds.map(
               (m) => _DailyMedCard(
@@ -265,7 +277,11 @@ class _MedicationPageState extends State<MedicationPage> {
             const SizedBox(height: 20),
 
             // —— 历史时间轴 ——
-            const _SectionHeader(title: '用药历史', subtitle: '按开始时间'),
+            const IbdSectionHeader(
+              '用药历史',
+              padding: EdgeInsets.only(bottom: 2),
+            ),
+            _sectionSubtitle('按开始时间'),
             if (_history.isEmpty) const _EmptyHint(text: '历史记录会出现在这里'),
             ..._history.asMap().entries.map((e) {
               final m = e.value;
@@ -357,53 +373,6 @@ class _MedicationPageState extends State<MedicationPage> {
             }),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _SectionHeader extends StatelessWidget {
-  const _SectionHeader({
-    required this.title,
-    this.subtitle,
-    this.trailing,
-  });
-
-  final String title;
-  final String? subtitle;
-  final Widget? trailing;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 16,
-                    color: context.ibd.textPrimary,
-                  ),
-                ),
-                if (subtitle != null)
-                  Text(
-                    subtitle!,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: context.ibd.textSecondary,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          if (trailing != null) trailing!,
-        ],
       ),
     );
   }

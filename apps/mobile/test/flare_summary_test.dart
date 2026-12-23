@@ -2,7 +2,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ibd_mobile/core/flare/flare_repository.dart';
 import 'package:ibd_mobile/core/flare/flare_service.dart';
 import 'package:ibd_mobile/core/flare/flare_summary.dart';
-import 'package:ibd_mobile/core/ui/copy_policy.dart';
+
+import 'support/advisory_copy_guard.dart';
 
 void main() {
   final red = FlareResult(
@@ -57,5 +58,20 @@ void main() {
       advice: '',
     );
     expect(flareAssessmentLine(empty), '12-22 14:05 · 正常 · 无依据');
+  });
+
+  test('护栏自检：摘要透传的越界措辞能被 advisoryHitsIn 捕获', () {
+    final outOfBound = FlareResult(
+      level: FlareLevel.red,
+      headline: '建议立即复诊',
+      reasons: const ['建议停药'],
+      advice: '',
+    );
+    final text = flareSummaryText(
+      outOfBound,
+      at: DateTime(2026, 12, 22, 14, 5),
+    );
+    expect(text, contains('建议立即复诊'));
+    expect(advisoryHitsIn(text), ['建议立即', '建议停药']);
   });
 }

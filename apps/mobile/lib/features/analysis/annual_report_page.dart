@@ -4,6 +4,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../core/report/annual_report.dart';
 import '../../core/exam/activity_score.dart';
 import '../../core/ui/state_views.dart';
+import '../../core/ui/theme.dart';
 
 /// 年度报告：默认最近完整年自动构建 + 同比/检查手术汇总 + 年度关键指标趋势图 + 分享（G3）。
 ///
@@ -159,13 +160,13 @@ class _AnnualReportPageState extends State<AnnualReportPage> {
           const SizedBox(height: 8),
           Text(
             '默认展示 ${AnnualReportBuilder.defaultRecentCompleteYear()} 年（最近完整年），可用箭头切换。',
-            style: const TextStyle(fontSize: 12, color: Colors.grey),
+            style: TextStyle(fontSize: 12, color: context.ibd.textSecondary),
           ),
           const SizedBox(height: 12),
           if (_msg != null)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
-              child: Text(_msg!, style: const TextStyle(color: Colors.orange)),
+              child: Text(_msg!, style: TextStyle(color: context.ibd.danger)),
             ),
           if (_busy && _report == null)
             const Center(
@@ -233,9 +234,9 @@ class _AnnualReportPageState extends State<AnnualReportPage> {
               label: const Text('分享年度报告'),
             ),
           ] else if (!_busy)
-            const Text(
+            Text(
               '正在自动汇总本机一年数据…',
-              style: TextStyle(color: Colors.grey),
+              style: TextStyle(color: context.ibd.textSecondary),
             ),
         ],
       ),
@@ -257,7 +258,7 @@ class _AnnualReportPageState extends State<AnnualReportPage> {
                   style: TextStyle(fontWeight: FontWeight.w700)),
               const SizedBox(height: 4),
               Text(_trendErr!,
-                  style: const TextStyle(fontSize: 12, color: Colors.orange)),
+                  style: TextStyle(fontSize: 12, color: context.ibd.danger)),
             ],
           ),
         ),
@@ -274,7 +275,7 @@ class _AnnualReportPageState extends State<AnnualReportPage> {
             const SizedBox(height: 2),
             Text(
               '$_year 年 · 只呈现记录值，不判断缓解/达标。',
-              style: const TextStyle(fontSize: 12, color: Colors.grey),
+              style: TextStyle(fontSize: 12, color: context.ibd.textSecondary),
             ),
             const SizedBox(height: 8),
             Wrap(
@@ -296,9 +297,9 @@ class _AnnualReportPageState extends State<AnnualReportPage> {
                 child: CustomPaint(
                   painter: _AnnualTrendPainter(
                     points: series.points,
-                    lineColor: const Color(0xFF1D4ED8),
-                    labelColor: Colors.grey,
-                    gridColor: const Color(0xFFE5E7EB),
+                    lineColor: context.ibd.brandInk,
+                    labelColor: context.ibd.textSecondary,
+                    gridColor: context.ibd.divider,
                   ),
                   child: const SizedBox.expand(),
                 ),
@@ -310,13 +311,16 @@ class _AnnualReportPageState extends State<AnnualReportPage> {
                 alignment: Alignment.center,
                 child: Text(
                   '本年度该指标只有 ${series.points.length} 个数据点，暂不出趋势线。',
-                  style: const TextStyle(fontSize: 13, color: Colors.grey),
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: context.ibd.textSecondary,
+                  ),
                 ),
               ),
             const SizedBox(height: 6),
             Text(
               '${series.summary}${series.unit.isEmpty ? '' : '（${series.unit}）'}',
-              style: const TextStyle(fontSize: 12, color: Colors.black54),
+              style: TextStyle(fontSize: 12, color: context.ibd.textSecondary),
             ),
           ],
         ),
@@ -419,5 +423,8 @@ class _AnnualTrendPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _AnnualTrendPainter old) =>
-      old.points != points || old.lineColor != lineColor;
+      old.points != points ||
+      old.lineColor != lineColor ||
+      old.labelColor != labelColor ||
+      old.gridColor != gridColor;
 }

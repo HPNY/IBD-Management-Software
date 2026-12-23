@@ -6,8 +6,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ibd_mobile/core/records/encounter_facts.dart';
-import 'package:ibd_mobile/core/ui/copy_policy.dart';
 import 'package:ibd_mobile/features/analysis/clinical_pages.dart';
+
+import 'support/advisory_copy_guard.dart';
 
 const List<Map<String, dynamic>> _kSampleExams = [
   {
@@ -172,6 +173,15 @@ void main() {
       expect(text, contains('结论：肠壁增厚'));
       expect(text, isNot(contains('提示')));
       expect(text, isNot(contains('考虑')));
+    });
+
+    test('护栏自检：原样搬运的医生原文能被检出，且不被删除或改写', () {
+      final text = composeVisitSummary(
+        medLine: '建议停药观察',
+        now: DateTime(2026, 12, 22),
+      );
+      expect(text, contains('建议停药观察'));
+      expect(advisoryHitsIn(text), ['建议停药']);
     });
   });
 
