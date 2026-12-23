@@ -465,7 +465,8 @@
 | S2-1..S2-4 T1–T4 | docker compose / 24h sweep / Web PDF→趋势 / 医生端扫码 | blocked（本机无 docker/WSL） | 总册 §3.5 |
 | S5 PoP | 三端客户端 0/3 就绪，S5-1 不能关闭；建议子项 S5-1a..g | blocked（待排期） | `docs/IBDers-remediation/S5-PoP现状评估.md` |
 | S6 产品决策 | G1–G7 + U4 建议稿，全部待拍板 | blocked（待签字） | `docs/IBDers-remediation/S6-产品决策建议.md` |
-| S3 / B9 | U1 虚拟化、U2 视觉 token 与深色、U3 advisoryHitsIn、U16 echarts 裁剪、U17 localStorage 跨标签同步 | 待做 | 总册 §5.4 |
+| S3 / B9 | U1 虚拟化、U2 视觉 token 与深色、U3 advisoryHitsIn、U16 echarts 裁剪、U17 localStorage 跨标签同步 | U1/U2/U3/U16 已完成；U17 转需求细化后 blocked | `docs/IBDers-remediation/B9-U1.md`、`B9-U2.md`、`B9-U3-U16.md`、`B9-U16-决策.md`、`U17-跨标签同步需求细化.md`；见总册 §3.5.2 |
+| S8 / B11 | S2 走查新发现：S2-F1 正常值显示未测、S2-F2/F3 来源枚举与校验顺序、S2-F5 打卡草稿节流、S2-F6 English 首页 | 前 3 项已完成；S2-F6 转需求细化后 blocked | `docs/IBDers-remediation/B11-S2-F1.md`、`B11-S2-F2-F3.md`、`B11-S2-F5.md`、`S2-F6-英文首页需求细化.md`；见总册 §3.5.2 |
 
 - 验收基线（`c0e61e5`）：`flutter test` `00:47 +841: All tests passed!`；`pnpm typecheck` 全过；`pnpm lint` 0 errors 4 warnings；`@ibd/api build` 通过；`smoke:env` ALL_PASS；parse-worker 四测试 ALL_PASS；CI run `51013102510`（7 job）与 `CI-fullstack-e2e` run `51013102511` 全 success。
 - 新发现（未修）：S2-F1（P1，正常检验值显示「未测」：`labNumericFlag` 正常返 null → `inflammationLight(null)`→gray→「未测」）、S2-F2（P3 来源 manual）、S2-F3（P3 校验顺序）、S2-F5 一般路径（P2 草稿节流只写首帧）、S2-F6（P2 English 模式首页仍中文）。详见总册 §3.5.1。

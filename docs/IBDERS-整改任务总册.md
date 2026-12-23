@@ -1,6 +1,6 @@
 # IBDers 整改任务总册
 
-> 版本：v1.1（2026-12-22）｜编制：spec-b6｜归属：G0 治理（task-25）｜v1.1 由 lead 复核修订：关闭 U6/U15 两项误判遗留、同步 B5（task-18）与 G0（task-25）收口状态
+ > 版本：v1.2（2026-12-23）｜编制：spec-b6｜归属：G0（task-25）/ S7 收尾（lead）｜v1.1 lead 复核修订：关闭 U6/U15、同步 B5 与 G0 收口；v1.2 lead 追加：B9（U1/U2/U3/U16）与 B11（S2-F1/F2/F3/F5）完成并回填 §3.5.2 与 §5.2、§5.4，附录复核命令期望值按现状校准，§6.2/§6.4 口径同步至 884 例
 > 覆盖范围：`docs/IBDers-使用体验与产品缺口分析报告.md` §5 问题清单全量（33 条）+ §6.4 工程侧四条前置修复
 > 数据来源：B1–B8 八个批次规格与其 §5 实施记录 / §6 验收记录，逐条抄录，未估算、未补数
 > 证据口径：**自动化** / **静态核对** / **待真机或待 docker** 三类，全文严格区分，静态核对不冒充自动化
@@ -78,10 +78,14 @@ $l = Get-Content 'docs/IBDers-使用体验与产品缺口分析报告.md'
 | B8 | 无障碍与国际化 | P1-1、P1-5、P1-6 | 510 | task-23 ✅ + task-27 ✅ | task-24 ✅ | 完成 |
 | G0 | 治理与总册 | 全部 | 本文件 | task-25 ✅ | — | 本册 |
 | B10（后续） | 收尾九项：U19、U5、U13、U11、U12、U14、U7、U8、U9 | §5.2 遗留 | — | b10-fix（S4-1..S4-9）✅ | lead 复测 + CI ✅ | 已提交 `67cb0e1`（2026-12-22）；U7 成功路径待 Redis≥5 环境补测；详见 §3.5.1 |
+ | B9（后续） | 性能与视觉专项：U1、U2、U3、U16、U17 | §5.2 遗留 | `B9-U1.md` / `B9-U2.md` / `B9-U3-U16.md` / `B9-U16-决策.md` / `U17-跨标签同步需求细化.md` | b9-perf / b9-visual / b9-cleanup / spec-u17 ✅ | lead 复测 ✅ | U1/U2/U3/U16 完成；U17 blocked（结论：不做全量热同步，Q1–Q7 待拍板）；详见 §3.5.2 |
+ | B11（后续） | S2 走查新发现：S2-F1 / S2-F2+F3 / S2-F5 / S2-F6 | §3.5.1 走查新发现 | `B11-S2-F1.md` / `B11-S2-F2-F3.md` / `B11-S2-F5.md` / `S2-F6-英文首页需求细化.md` | b11-lights / b11-small / b11-draft / spec-i18n ✅ | lead 复测 + 全量 884 例 ✅ | 已修 3 项；S2-F6 blocked（需求细化已交付，D1–D9 待拍板） |
 
-任务板共 28 个任务，**全部 completed**（含 task-18 B5 验收与 task-25 本册）。
+任务板共 36 个任务（task-1..task-25 为 B1–B8 与 G0，task-29..task-36 为 B9/B11/S5/S6 需求细化），B1–B8 与 G0 的 25 个任务 **全部 completed**。
 
 > 2026-12-22 后续：B10 九项已由子代理 b10-fix 交付、lead 复测并补丁后提交（`67cb0e1`）；S2 移动端模拟器走查（T5–T8）已完成，结论回填在 §3.5 与 §3.5.1。
+
+> 2026-12-23 后续：B9（U1/U2/U3/U16）与 B11（S2-F1/F2/F3/F5）已交付并由 lead 整合复测（884 例全绿），改动尚未提交；U17 与 S2-F6 转需求细化后 blocked。
 
 ### 1.2 覆盖矩阵
 
@@ -312,6 +316,41 @@ $l = Get-Content 'docs/IBDers-使用体验与产品缺口分析报告.md'
 
 **lead 复测证据（2026-12-22）**：`flutter test` `00:47 +841: All tests passed!`（含 lead 补丁后）；`pnpm typecheck` 7 包全过；`pnpm lint` 0 errors 4 warnings（均既有文件）；`pnpm --filter @ibd/api build` 通过；`smoke:env` ALL_PASS；parse-worker `test_pdf_invalid` / `test_pdf_engine` / `test_ai_engine` / `test_lab_data_consistency` 全 ALL_PASS。CI run `51013102510`（7 job：Flutter analyze / Lint / Typecheck / Web build gates / API build & smoke / Web parse mapping / Parse worker unit）与 `CI-fullstack-e2e` run `51013102511`（Fullstack E2E）对 HEAD `c0e61e5` 全部 success。
 
+#### 3.5.2 B9 性能与视觉专项 + B11 走查新发现（2026-12-22，lead 复测）
+
+**B9（S3-1..S3-5）**：
+
+| 项 | 内容 | 结果 | 证据 |
+|---|---|---|---|
+| U1 | 用药历史 / 复查列表虚拟化 | ✅ 完成 | `medication_history_section.dart` 变更史/当前方案/不一致/监测清单首批 20 条 +「显示更多」；`followup_page.dart` 改 `ListView.builder`；`apps/mobile/test/u1_virtualized_lists_test.dart` 5 例 |
+| U2 | 视觉 token 收口与深色模式 | ✅ 完成 | `annual_report_page.dart` 7 处 `Colors.(grey\|orange)` + 同卡 3 处硬编码改 `context.ibd` + `shouldRepaint`；`medication_page.dart` 删自写 `_SectionHeader` 改用共享 `IbdSectionHeader`；`test/u2_visual_tokens_dark_test.dart` 5 例；lead 实测 `Colors.grey/orange` 命中 0 |
+| U3 | `advisoryHitsIn` 接线或删除 | ✅ 删除 | 生产 `lib` 全域 0 命中；检查函数迁至 `apps/mobile/test/support/advisory_copy_guard.dart`，`test` 13 处命中（3 个测试文件 + 自检）；`boundary_copy_test.dart` / `flare_summary_test.dart` / `encounter_summary_test.dart` 原断言保留 + 4 自检 |
+| U16 | echarts 裁剪 | ✅ 部分（书面接受现状） | `TrendChart.tsx` 移除 `echarts-for-react` 包装层，改 `echarts/core` 自管实例 + `ResizeObserver`；`echarts-*.js` 517,094 → 482,395 B（-6.71%）；`exceljs-*.js` 939,146 B 仍超 500 kB（路由懒加载，不在首屏）；入口 4,968 B，`check:bundle` 通过 |
+| U17 | Web localStorage 跨标签同步 | ⛔ blocked | 需求细化 392 行（`U17-跨标签同步需求细化.md`）；结论「不建议做全量热同步」——`storage` 事件解决不了整表覆盖 / 导入整键替换 / `appendLab` 无锁读改写 / `ibd_web_uid` 首建竞态，且会给 `ClinicalEdit`、`Skills` 引入覆盖未保存草稿与下标错位风险；可选 A-min 仅 `Trends` 只读刷新，约 0.25–0.5 人日；Q1–Q7 待拍板 |
+
+> **偏差登记（需负责人确认）**：U3 的处置取「删除」而非「接线」（§5.2 原建议为二选一）；U16 只做了按需裁剪，**未**把 `check:bundle` 的断言范围从「入口」扩到全部 chunk，门禁仍只卡入口 ≤ 400 kB。
+
+**B11（S8-1..S8-4）**：
+
+| 项 | 内容 | 结果 |
+|---|---|---|
+| S2-F1 | 正常检验值在首页三灯显示「未测」 | ✅ 已修：`activity_service.dart` 新增 `inflammationLightOfItem` + `latestLabItemWithDate`；`dashboard_tab.dart` 与 `activity_detail_page.dart` 值与日期同源；`activity_lights_test.dart`、`activity_widget_test.dart` 已同步更新 |
+| S2-F2 / S2-F3 | 来源枚举外露 / 空表校验顺序 | ✅ 已修：`lab_records_page.dart` `_labSourceLabel`（manual/缺省→手工录入、skill/ai/pdf/parse→报告解析、import→备份导入、其它→其他来源）；`lab_entry_page.dart` `_save()` 改为先校验日期再校验 items；`test/b11_lab_source_and_validation_test.dart` 8 例 |
+| S2-F5 | 打卡草稿节流只写首帧 | ✅ 已修：`_markDirty` 改 800ms 固定窗口（leading 写一次 + 窗口末 trailing 写最新快照），`_cancelDraftTrailTimer` 覆盖 `_clearDraft` / `dispose` / paused / detached / 保存失败 catch；`test/checkin_draft_trailing_test.dart` 5 例 |
+| S2-F6 | English 模式首页仍中文 | ⛔ blocked：需求细化 73 KB 已交付（`S2-F6-英文首页需求细化.md`）；实点 key 145、非 i18n 中文字面量 2,964 条（去重 2,270 / 108 文件）；建议先标 `English (Beta)`，P0-首屏 ≈3–4 人日；D1–D9 待拍板 |
+
+**lead 整合复测（B9 + B11 落地后，2026-12-22）**：
+
+- `flutter test --no-pub`（apps/mobile）→ `00:42 +884: All tests passed!`（含 B9/B11 新增 15 例）。
+- `flutter analyze lib test` → 5 条既有 info（`food_stool_page.dart:306:36`、`geo_community_page.dart:116:26`、`test/text_scale_test.dart:35/41/58`），**0 error / 0 warning**。
+- `pnpm typecheck` → 7 包全 Done。
+- `pnpm lint` → **0 error / 4 warning**（`apps/miniapp/src/lib/api.ts` ×2、`SkillCommunity.tsx:94:50` exhaustive-deps、`services/api/src/storage/files.controller.ts:98:3` require-await）。
+- `pnpm --filter @ibd/web build` → 成功：入口 `index-CzVp8Z-j.js` 4,968 B、`echarts-xp7izlWq.js` 482,395 B、`exceljs-mWW0JA3S.js` 939,146 B、`react-CApgkxdD.js` 180,715 B；`check:bundle` → `entry OK assets/index-CzVp8Z-j.js 4968B`。
+- `pnpm --filter @ibd/web test:parse-items` → `ok:true`、mapped「超敏C反应蛋白」、batchKept 1、checks 9。
+- `git diff --check` → exit 0。
+
+> **集成期修正（lead）**：`apps/web/src/components/TrendChart.tsx` 的 `import { init, use } from "echarts/core"` 被 `eslint react-hooks/rules-of-hooks` 误判为顶层 Hook 调用（`use` 是 ECharts 的组件注册函数，与 React 无关），改为 `import * as echarts from "echarts/core"` + `echarts.use([...])` + `echarts.init(el)` 后 lint 归零。该误判的根因是 eslint 按标识符名匹配 Hook，不改 eslint 配置、只改导入形态。
+
 
 ---
 
@@ -394,9 +433,9 @@ $l = Get-Content 'docs/IBDers-使用体验与产品缺口分析报告.md'
 
 | # | 项 | 证据 | 建议归属 |
 |---|---|---|---|
-| U1 | P2-D 用药历史 / 复查列表用 `for` 展开进 `Column` | `medication_history_section.dart` 9 处 `for (`（`:125,153,180,198,379,534,542,597,695`）、`followup_page.dart` 3 处（`:75,150,347`） | B9 性能专项（与 U2 合并做列表虚拟化） |
-| U2 | P2-E 组件与 token 不统一、深色模式部分失效 | `annual_report_page.dart` `Colors.(grey\|orange)` 7 处（`:161,167,237,259,276,299,312`）；`medication_page.dart` 自写 `_SectionHeader` 5 处（`:205,232,268,365,366`） | B9 视觉专项 |
-| U3 | P2-J `advisoryHitsIn` 生产 0 调用 | `copy_policy.dart:43` 定义；`lib` 递归仅命中定义本身；`test` 4 处 | 与 U2 一并收口（接线或删除） |
+| U1 ✅ **已关闭** | ~~P2-D 用药历史 / 复查列表用 `for` 展开进 `Column`~~ | `medication_history_section.dart` 原 9 处 `for (`、`followup_page.dart` 原 3 处 | B9 已完成：首批 20 条 +「显示更多」，`followup_page` 改 `ListView.builder`；见 §3.5.2 |
+| U2 ✅ **已关闭** | ~~P2-E 组件与 token 不统一、深色模式部分失效~~ | `annual_report_page.dart` 原 7 处 `Colors.(grey\|orange)` → lead 实测 **0**；`medication_page.dart` 自写 `_SectionHeader` 已删 | B9 已完成：改用 `context.ibd` token + 共享 `IbdSectionHeader`；见 §3.5.2 |
+| U3 ✅ **已关闭** | ~~P2-J `advisoryHitsIn` 生产 0 调用~~ | 定义原在 `copy_policy.dart:43`；`lib` 全域实测 **0** 命中；`test` 13 处（3 个测试文件 + 自检） | B9 已**删除**（非接线）：检查函数迁至 `apps/mobile/test/support/advisory_copy_guard.dart`；见 §3.5.2 |
 | U4 | P2-K `DisclaimerFooter` 挂 6 处 vs `kInterpretationPages` 声明 5 个 | 挂载点：`ai_rules_page.dart:230`、`clinical_pages.dart:1129`、`drug_review_page.dart:381`、`flare_page.dart:347`、`food_stool_page.dart:416`、`activity_detail_page.dart:554`；声明：`copy_policy.dart:31` | **需产品确认哪一页不该挂**，再改 |
 | U5 | P1-5 第 8 页未接入错误态 | B8 自述 7/8；`encounter_page.dart` / `immunization_page.dart` 均无 `ibdErrorMessage(` 命中 | B8 收尾（**先确认是哪一页**） |
 | U6 ✅ **已关闭** | ~~`scripts/ci-fullstack.sh` 启动 worker 未设 `PARSE_WORKER_TOKEN`~~ | lead 复核：`scripts/ci-fullstack.sh:19-21` 已有注释 + `export PARSE_WORKER_TOKEN="${PARSE_WORKER_TOKEN:-ci-parse-worker-token}"`（该脚本 `:29` 直启 worker，不经 compose） | 无需动作；B5 §5.3 D4 已由 lead 修复并写入 `:21` |
@@ -409,7 +448,7 @@ $l = Get-Content 'docs/IBDers-使用体验与产品缺口分析报告.md'
 | U13 | `symptom_page.dart:529` `_save()` 无 try/catch | B2 §5.4 | B9 健壮性专项 |
 | U14 | 已入库的非法检验日期需一次性清洗 | B2 §5.4（`normalizeLabDate` 只拦新写入） | 写一次性迁移脚本 |
 | U15 ✅ **已关闭** | ~~`ai_rules_page.dart:115`、`warning_rules_page.dart:46` 内联 `'$e'`~~ | task-27（spec-b8）两处均改用 `ibdErrorMessage`：`ai_rules_page.dart:116`、`warning_rules_page.dart:47`；`grep` 全 `features/` 内联 `'$e'` → 0 命中 | 无需动作 |
-| U16 | P1-13 体积断言只卡入口 | B7 §5.3 ④；`echarts-*.js` 516.47 kB、`exceljs-*.js` 938.56 kB 仍超 500 kB（各自路由加载，不在首屏） | 接受现状，或后续做 echarts 按需裁剪 |
+| U16 ⚠️ **部分关闭** | P1-13 体积断言只卡入口 | B7 §5.3 ④；B9 裁剪后 `echarts-*.js` 482,395 B（471.1 KiB）、`exceljs-*.js` 939,146 B（917.1 KiB）仍超 500 kB（各自路由懒加载，不在首屏） | B9 已做按需裁剪（-6.71%）；**门禁阈值未改**（`check:bundle` 仍只断言入口 ≤ 400 kB），剩余部分按「书面接受现状」处理 |
 | U17 | Web localStorage 跨标签页不同步 | B6-决策 第 8 条明确「本批不做」 | B9 Web 专项 |
 | U18 | `doctor.controller.ts` 14 行纯格式化改动 | B7 §6.2 声明非本批 | 单独 chore 提交或回退 |
 | U19 | **`features/` 内仍有 23 处内联 `'$e'` 未接入 `ibdErrorMessage`** | lead 实测（`grep "\$e" apps/mobile/lib/features` 后按 `\$e` 词边界过滤）：`analysis/` 12 处 —— `clinical_pages.dart:289,346,945`、`export_page.dart:53`、`annual_report_page.dart:55,75`、`flare_page.dart:80,95,116,133`、`timeline_page.dart:108,159`；`records/` 6 处 —— `adverse_event_page.dart:83,201`、`encounter_page.dart:57`、`immunization_page.dart:58`、`nutrition_page.dart:50`、`psych_page.dart:87`；`medication/medication_history_section.dart:91,501,526` 3 处；`lab/lab_entry_page.dart:448,979` 2 处。B8 只覆盖 8 页（决策第 6 条显式限定范围） | B8 收尾扩围：`ibdErrorMessage` 已存在且单例，机械替换 + 补测试即可；**顺带修掉 P1-5 剩下的第 8 页（encounter / immunization）** |
@@ -417,6 +456,8 @@ $l = Get-Content 'docs/IBDers-使用体验与产品缺口分析报告.md'
 U6 与 U15 已由 lead 复核关闭（见上表），**当前无带「CI 会红」风险的遗留项**。
 
 > **2026-12-22 更新（B10，commit `67cb0e1`）**：U5、U11、U12、U13、U14、U19 已修复/收口；U7 已改为强制显式 `REDIS_URL`（成功路径待有 Redis≥5 环境补测）；U8 已把 compose 默认 `DEV_SMS_CODE` 改为 `123456` 并由 env-guard 拦生产默认值；U9 坏 PDF 已改 422 / 队列返回 engine=error。**仍开放**：U1–U4、U16–U18，以及 S2 走查新登记的 S2-F1（P1，正常值显示未测）、S2-F2/F3（P3）、S2-F5 一般路径（P2）、S2-F6（P2）。U1–U5、U7–U14、U16–U19 均为「不阻塞提交」的改进项；其中 **U19 是唯一有明确修复路径、且能顺带补齐 P1-5 尾巴的一项**，建议优先。
+
+> **2026-12-23 更新（B9 + B11，改动未提交）**：U1、U2、U3、U16 已收口（U16 仅做裁剪，门禁未扩）；S2-F1、S2-F2/F3、S2-F5 已修。**当前仍开放**：U4（P2-K，待产品确认哪一页不该挂 `DisclaimerFooter`）、U17（跨标签同步，需求细化后 blocked）、U18（`doctor.controller.ts` 14 行纯格式化，已随 S1-3 处置）、S2-F6（English 首页，需求细化后 blocked）、S6-9（简洁模式隐藏 5 个记录入口，待产品确认）。真机依赖类 E1–E4 仍因本机无 docker/WSL 而阻塞。
 
 ### 5.3 产品级缺口（不覆盖，需产品决策）
 
@@ -438,9 +479,9 @@ U6 与 U15 已由 lead 复核关闭（见上表），**当前无带「CI 会红�
 
 | 批次 | 主题 | 覆盖 | 理由 |
 |---|---|---|---|
-| B9 | Web 与性能专项 | U1、U2、U3、U16、U17 | 都在 Web / 列表渲染层，改动集中，可一次做完 |
+| B9 ✅ 已完成（U17 除外） | Web 与性能专项 | U1、U2、U3、U16、U17 | 都在 Web / 列表渲染层，改动集中，可一次做完；U1/U2/U3/U16 已收口，U17 转需求细化后 blocked；见 §3.5.2 |
 | B10 ✅ 已完成 | 移动端健壮性收口（实际范围扩为九项） | U19、U5、U13、U11、U12、U14、U7、U8、U9 | 已提交 `67cb0e1`；见 §3.5.1 |
-| B11 | 账号与换机（P1-14 实现） | G2 | 依赖 B5 §5.4 的设计草案，是最大的一块产品缺口 |
+| B11 ⚠️ 命名冲突 | 账号与换机（P1-14 实现） | G2 | 依赖 B5 §5.4 的设计草案，是最大的一块产品缺口。**注意**：2026-12-22 实际执行时 `B11-` 前缀被临时用于 S2 走查新发现（S2-F1/F2/F3/F5，见 §3.5.2），与本节规划的「B11 账号与换机」无关，两者不要混淆 |
 | B12 | 临床评分（G4） | G4 | 需先有临床口径，再谈实现 |
 
 
@@ -454,7 +495,7 @@ U6 与 U15 已由 lead 复核关闭（见上表），**当前无带「CI 会红�
 25 条完整覆盖、3 条部分覆盖（P1-5 / P1-11 / P1-12）、4 条未分配（P2-D/E/J/K）、1 条产品级（P0-7）。派单口径的「32 条」比实测少 1 条，差异已定位到 P2 第 11 条（`:218`）。
 
 **结论 2：证据强度是「单测 + 构建 + 静态核对」，不是「端到端」。**
-Flutter 全量 825 例全绿、三端 build 进 CI、web 入口从 2,186.93 kB 降到 4,968 B —— 这些是硬证据。但真实 PDF 解析链路、医生端扫码闭环、docker 全栈时序、移动端真机 UI，**一项都没跑过**。
+Flutter 全量 884 例全绿（B9/B11 后）、三端 build 进 CI、web 入口从 2,186.93 kB 降到 4,968 B —— 这些是硬证据。但真实 PDF 解析链路、医生端扫码闭环、docker 全栈时序、移动端真机 UI，**一项都没跑过**。
 
 **结论 3：跨批没有硬冲突，但「编辑权冲突」真实发生过 3 次。**
 B8 代修 B3 半成品（`encounter_page.dart` / `immunization_page.dart`）、B2 主动避让 B8（`symptom_page.dart`）、B6/B7 同目标（`vite.config.ts` / `ci.yml`）。三次都已闭环或已避让，无覆盖残留。
@@ -471,10 +512,10 @@ P0-6 的 `REQUIRE_POP` 默认仍是 `false`；P1-5 是 7/8 页；P1-11/P1-12 的
 |---|---|---|
 | 代码完整性 | ✅ 可交付 | 8 批改动全部落盘，无半截文件（B8 代修的 2 处已清干净） |
 | 编译 / 类型 | ✅ 通过 | `pnpm typecheck` 7 包 Done；`flutter analyze` 0 error / 0 warning |
-| 单元测试 | ✅ 通过 | `flutter test` `+825: All tests passed!` |
+| 单元测试 | ✅ 通过（884 例） | `flutter test` `00:42 +884: All tests passed!`（含 B9/B11 新增 15 例）；`flutter analyze` 0 error / 0 warning（5 条既有 info） |
 | 构建门禁 | ✅ 通过 | 三端 build 全绿，入口 4,968 B < 400 kB |
-| 端到端 | ❌ 未验证 | 见 §3.5 的 T1–T8 |
-| 提交状态 | ⚠️ 全部未提交 | 工作区 380 条改动，未 commit、未 push |
+| 端到端 | ⛔ 未验证 | T1–T4 无 docker 阻塞；T5–T8 已走查；清除单位勾选、五页新增/删除、错误态注入、真机 仍未实测（见 §3.5 / §3.5.2） |
+| 提交状态 | ⚠️ 部分未提交 | B1–B8 与 B10 已提交并 push（`731190b`→`c1b4a43`、`67cb0e1`）；B9/B11 改动 31 个路径（17 改 + 14 新增）待提交 |
 
 **判定**：可以进入「提交 + 补验证」阶段，**不能**进入「验收关闭」阶段。
 
@@ -495,21 +536,26 @@ P0-6 的 `REQUIRE_POP` 默认仍是 `false`；P1-5 是 7/8 页；P1-11/P1-12 的
 
 **第 1 步之前先做一件事**：把 `apps/mobile/test/` 与 `apps/mobile/lib/features/records/` 加入版本控制，建立 HEAD 基线。否则后面所有批次的 diff 都无法归属。
 
+> **执行结果（2026-12-22，S1）**：基线 `6e1b96a`；8 批 commit `731190b` → `c1b4a43`；docs `2a18de3`；依赖审计修复 `e517487`；文档同步 `b8aac05`；B10 `67cb0e1`。提交清单见 `docs/IBDers-remediation/git-提交清单.md`，CI run `50991475858` 全绿。
+> **B9/B11（2026-12-23）**：改动 31 个路径（17 改 + 14 新增），尚未提交；建议拆 3 个 commit：`fix(B9): 性能与视觉专项（U1/U2/U3/U16）`、`fix(B11): S2 走查新发现（S2-F1/F2/F3/F5）`、`docs(IBDers): B9/B11 结论回填总册与 session-worklist`。
+
 ### 6.4 对外表述口径
 
 | ✅ 可以说 | ❌ 不能说 |
 |---|---|
 | 8 个批次、33 条问题全部有归属，25 条完整覆盖 | 「32 条问题全部修复」 |
-| Flutter 全量 825 例单测通过 | 「端到端测试通过」 |
-| 三端 build 已进入 CI 门禁，web 入口 2,186.93 kB → 4,968 B | 「性能问题已解决」（echarts 516 kB / exceljs 938 kB 仍在，只是不在首屏） |
+| Flutter 全量 884 例单测通过（含 B9/B11 新增 15 例） | 「端到端测试通过」 |
+| 三端 build 已进入 CI 门禁，web 入口 2,186.93 kB → 4,968 B | 「性能问题已解决」（echarts 471.1 KiB / exceljs 917.1 KiB 仍在，只是不在首屏） |
+| B9 收口 4/5 项（U1 虚拟化、U2 视觉 token、U3 删死代码、U16 echarts 裁剪 -6.71%） | 「门禁已覆盖全部 chunk」（`check:bundle` 仍只断言入口 ≤ 400 kB） |
 | 解析原件超期清理已实现并有 smoke 覆盖 | 「24h 自动清理已验证」（T1 未执行） |
 | 越权读取已修复并有 smoke 覆盖 | 「身份模型已完成」（`REQUIRE_POP` 默认仍 false） |
 | 错误态覆盖 7/8 页 | 「错误态已全量覆盖」 |
 | 合规风险已识别并登记 | 「合规风险已解除」 |
+| 2 项转需求细化（U17 跨标签同步、S2-F6 English 首页）并已给出可选范围与工作量 | 「跨标签同步/多语言已支持」 |
 
 ### 6.5 本册的局限
 
-1. **未重新执行任何验收**。所有结论抄录自各批 §5/§6，本册只做交叉核对（§4 的磁盘实测是本册唯一的独立验证）。
+1. **v1.1 未重新执行任何验收**，结论抄录自各批 §5/§6，只做交叉核对（§4 的磁盘实测是唯一的独立验证）。**v1.2 已补一次独立复测**：§3.5.2 的 884 例单测、analyze、typecheck、lint、web build、parse-items smoke、`git diff --check` 均由 lead 在整合后的工作区实跑，非抄录。
 2. **未读报告 §7 复核记录**（`:249` 起）。若需要「报告结论 → 原始证据」的完整链条，需另取。
 3. **未逐行核对 8 份 B*.md 的全部正文**。§2 的问题摘要取自报告 §5 原文与各批 §1 标题，未做逐字比对。
 4. **B5 验收已于 2026-12-22 收口**（task-18 completed）：A1–A9 独立重跑通过、A10 静态核对、A11 通过；F1 补 44B DER 归一化与指纹统一，`smoke:pop` 17 项断言全 true，已接入 `services/api/package.json` 的 `smoke:pop` 与 `.github/workflows/ci.yml` 的 api-smoke job。F2 仅登记（见 U8）。本册 §2 中 B5 行原记「验收中」，应以 task-18 结论为准。
@@ -532,15 +578,20 @@ $l = Get-Content 'docs/IBDers-使用体验与产品缺口分析报告.md'
 (Select-String -Path 'apps/mobile/lib/features/lab/lab_entry_page.dart' 'IbdStickyAction').Count
 (Select-String -Path 'apps/mobile/lib/features/lab/lab_entry_page.dart' 'purgeAfterParse').Count
 
-# 4. 未分配 P2 是否仍在（期望 >0）
-(Select-String -Path 'apps/mobile/lib/features/analysis/annual_report_page.dart' 'Colors\.(grey|orange)').Count
-(Select-String -Path 'apps/mobile/lib/core/ui/copy_policy.dart' 'advisoryHitsIn').Count
+# 4. B9 收口核对（v1.2 校准：期望 0 / 0 / 13）
+#    U2 已把 7 处硬编码色改为 context.ibd token；U3 已删除 lib 侧定义，
+#    检查函数迁至 apps/mobile/test/support/advisory_copy_guard.dart。
+(Select-String -Path 'apps/mobile/lib/features/analysis/annual_report_page.dart' -SimpleMatch 'Colors.grey','Colors.orange').Count   # => 0
+(Select-String -Path 'apps/mobile/lib/core/ui/copy_policy.dart' -SimpleMatch 'advisoryHitsIn').Count                              # => 0
+(Get-ChildItem -Recurse -Path 'apps/mobile/test' -Filter *.dart | Select-String -Pattern 'advisoryHitsIn').Count                   # => 13
 
-# 5. 工作区规模（期望 ~382）
+# 5. 未提交改动规模（v1.2 校准：期望 31）
+#    历史值对照：v1.1 记 ~382（B1–B8 全部未提交）；S1 建立基线并提交 8 批 + B10 后降至 31。
 (git status --porcelain).Count
 
-# 6. U19：features 内联 '$e' 的真实处数（期望 23 条）
+# 6. features 内联 '$e' 的处数（v1.2 校准：期望 0；B10 U19 已全量改为 ibdErrorMessage）
 #    注意：PowerShell 双引号里的 $ 会被当变量展开，须用单引号包裹正则；
 #    且要排除 '$excludedCount' 这类长变量名，按词边界过滤。
-rg -n --glob '*.dart' '\$e([^A-Za-z0-9_]|$)' apps/mobile/lib/features | Measure-Object -Line
+(Get-ChildItem -Recurse -Path 'apps/mobile/lib/features' -Filter *.dart | Select-String -Pattern '\$e([^A-Za-z0-9_]|$)').Count
+# 历史值对照：v1.1 记 23 条（B8 只覆盖 8 页时的残留），B10 后归零。
 ```
