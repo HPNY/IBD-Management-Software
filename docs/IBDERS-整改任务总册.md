@@ -515,7 +515,7 @@ P0-6 的 `REQUIRE_POP` 默认仍是 `false`；P1-5 是 7/8 页；P1-11/P1-12 的
 | 单元测试 | ✅ 通过（884 例） | `flutter test` `00:42 +884: All tests passed!`（含 B9/B11 新增 15 例）；`flutter analyze` 0 error / 0 warning（5 条既有 info） |
 | 构建门禁 | ✅ 通过 | 三端 build 全绿，入口 4,968 B < 400 kB |
 | 端到端 | ⛔ 未验证 | T1–T4 无 docker 阻塞；T5–T8 已走查；清除单位勾选、五页新增/删除、错误态注入、真机 仍未实测（见 §3.5 / §3.5.2） |
-| 提交状态 | ⚠️ 部分未提交 | B1–B8 与 B10 已提交并 push（`731190b`→`c1b4a43`、`67cb0e1`）；B9/B11 改动 31 个路径（17 改 + 14 新增）待提交 |
+| 提交状态 | ✅ 已全部提交并 push | B1–B8 与 B10：`731190b`→`c1b4a43`、`67cb0e1`；B9：`025eb19`；B11：`586c392`；docs：`70279bb`。B9/B11 合计 33 个路径（19 改 + 14 新增），工作区已干净 |
 
 **判定**：可以进入「提交 + 补验证」阶段，**不能**进入「验收关闭」阶段。
 
@@ -537,7 +537,7 @@ P0-6 的 `REQUIRE_POP` 默认仍是 `false`；P1-5 是 7/8 页；P1-11/P1-12 的
 **第 1 步之前先做一件事**：把 `apps/mobile/test/` 与 `apps/mobile/lib/features/records/` 加入版本控制，建立 HEAD 基线。否则后面所有批次的 diff 都无法归属。
 
 > **执行结果（2026-12-22，S1）**：基线 `6e1b96a`；8 批 commit `731190b` → `c1b4a43`；docs `2a18de3`；依赖审计修复 `e517487`；文档同步 `b8aac05`；B10 `67cb0e1`。提交清单见 `docs/IBDers-remediation/git-提交清单.md`，CI run `50991475858` 全绿。
-> **B9/B11（2026-12-23）**：改动 31 个路径（17 改 + 14 新增），尚未提交；建议拆 3 个 commit：`fix(B9): 性能与视觉专项（U1/U2/U3/U16）`、`fix(B11): S2 走查新发现（S2-F1/F2/F3/F5）`、`docs(IBDers): B9/B11 结论回填总册与 session-worklist`。
+> **B9/B11（2026-12-23，已执行）**：33 个路径（19 改 + 14 新增）按建议拆成 3 个 commit 并已 push —— `025eb19` fix(B9): 性能与视觉专项（U1/U2/U3/U16）、`586c392` fix(B11): S2 走查新发现（S2-F1/F2/F3/F5）、`70279bb` docs(IBDers): B9/B11 结论回填总册 v1.2 与 session-worklist P13。CI run `51227249435`。
 
 ### 6.4 对外表述口径
 
@@ -585,8 +585,9 @@ $l = Get-Content 'docs/IBDers-使用体验与产品缺口分析报告.md'
 (Select-String -Path 'apps/mobile/lib/core/ui/copy_policy.dart' -SimpleMatch 'advisoryHitsIn').Count                              # => 0
 (Get-ChildItem -Recurse -Path 'apps/mobile/test' -Filter *.dart | Select-String -Pattern 'advisoryHitsIn').Count                   # => 13
 
-# 5. 未提交改动规模（v1.2 校准：期望 31）
-#    历史值对照：v1.1 记 ~382（B1–B8 全部未提交）；S1 建立基线并提交 8 批 + B10 后降至 31。
+# 5. 提交后工作区规模（v1.2 校准：期望 0）
+#    历史值对照：v1.1 记 ~382（B1–B8 全部未提交）→ S1 提交 8 批 + B10 后 33 →
+#    2026-12-23 提交 B9(025eb19)/B11(586c392)/docs(70279bb) 后归零。
 (git status --porcelain).Count
 
 # 6. features 内联 '$e' 的处数（v1.2 校准：期望 0；B10 U19 已全量改为 ibdErrorMessage）
