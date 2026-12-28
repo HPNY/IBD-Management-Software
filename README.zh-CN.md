@@ -5,7 +5,7 @@
 
 IBD（克罗恩病 / 溃疡性结肠炎）患者全病程自我管理应用。
 
-**版本**：[v0.1.0](https://github.com/HPNY/IBD-Management-Software/releases/tag/v0.1.0) · **CI**：`main` 冒烟/E2E 全绿（未经真机验收）  
+**版本**：[v0.1.0](https://github.com/HPNY/IBD-Management-Software/tree/v0.1.0) · **CI**：`main` 冒烟/E2E 全绿（未经真机验收）  
 
 **设计原则：医疗数据默认只存在你自己的手机上；未明确授权前不上传服务器。**
 

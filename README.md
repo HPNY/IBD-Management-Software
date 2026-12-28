@@ -4,7 +4,7 @@
 
 A full-disease-course self-management app for IBD (Crohn's disease / ulcerative colitis) patients.
 
-**Version**: [v0.1.0](https://github.com/HPNY/IBD-Management-Software/releases/tag/v0.1.0) · **CI**: smoke/E2E green on `main` (not device-verified)
+**Version**: [v0.1.0](https://github.com/HPNY/IBD-Management-Software/tree/v0.1.0) · **CI**: smoke/E2E green on `main` (not device-verified)
 
 **Design principle: medical data stays on your own phone by default; nothing is uploaded to a server without explicit consent.**
 
