@@ -1,0 +1,28 @@
+﻿表名,字段,类型,必填,说明,实采映射
+content_bundle,version / checksum / recipe_count / min_app_version / published_at,TEXT PK,是,version 含构建号；checksum 覆盖内容文件，manifest 由包级哈希保护,新增
+recipe,id,TEXT PK,是,官网食谱 ID,id
+recipe,name_zh / name_en,TEXT,是,中英名（源字段 name_en 与英文包 name）,name_zh / name_en
+recipe,slug / source_url,TEXT,是,URL 别名与官网原文链接,slug / url
+recipe,servings,REAL,是,份数 1 至 40；不做换算，照录并标「共 N 份」,servings
+recipe,total_minutes,INTEGER,否,总时长；超过 1 天显示「超过 1 天」,total_minutes
+recipe,image_url / image_local,TEXT,否,外链与本地缓存路径（策略待 C-03）,image / 新增
+recipe,source_name / provider,TEXT,否,来源与提供方；8 道为空需降级,source / provider
+recipe,notes_html / notes_zh,TEXT,否,备注（约 119 道富文本 / 172 道纯文本）,notes_en / notes_zh
+recipe,label_count,INTEGER,是,冗余计数，用于「标签整理中」判定,label_count
+recipe,conflict_flags,TEXT,否,标签与配料冲突标记：tag_id / evidence / level,新增（M-27.11）
+recipe,content_version,TEXT,是,所属内容包版本,新增
+label_category,category_id / category_zh / category_en / sort_order,TEXT PK,是,6 类分类字典,新增
+label,tag_id,TEXT PK,是,稳定标签 ID,labels.csv: tag_id
+label,category_id / label_zh / label_en,TEXT,是,分类与中英展示名,labels.csv
+label,explainer_zh,TEXT,否,白话说明；排除类与特殊场景类必填,新增
+label,polarity,TEXT,是,positive / exclusion，仅影响提示语措辞,新增
+label,recipe_count / sort_order / in_source_filter,INTEGER,是,覆盖数、类内顺序、官网是否展示,labels.csv
+recipe_label,recipe_id + tag_id,TEXT PK(复合),是,食谱与标签多对多,recipes.label_ids
+ingredient,recipe_id / seq,TEXT+INT,是,所属食谱与原文序号,ingredients
+ingredient,raw_en / raw_zh,TEXT,是,配料原文（源字段 text / text_zh）,text / text_zh
+ingredient,quantity / unit_raw / grams,REAL/TEXT/REAL,否,数量、原始单位、克数；quantity=0 表未计量，仅展示不归一,quantity / unit / grams
+step,recipe_id + seq / text_zh / text_en,TEXT+INT,是,步骤序号与中英内容一一对应,steps_zh / steps_en
+nutrient,recipe_id + nutrient_key / label_zh / value / unit / per,TEXT PK(复合),是,每份营养；label_zh 由内容包 nutrients_zh.json 提供,nutrients_per_serving
+nutrients_zh,nutrient_key / label_zh,TEXT PK,是,27 项营养的中文名映射（源数据只有英文 key）,新增
+content_bundle,content_mode,TEXT,是,full / excerpt；由 C-04 法务结论决定发布版本,新增
+nutrients_zh,nutrient_key / label_zh,TEXT PK,是,27 项营养中文名映射（源数据只有英文 key）,新增

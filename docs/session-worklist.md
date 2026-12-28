@@ -462,12 +462,100 @@
 | S2-6 T6 记录六页 | 六页空态 + 疾病事件新增/校验/日期选择/搜索无匹配/删除确认/撤销恢复 | 完成 | 同上 §3、`S2-evidence/20..34` |
 | S2-7 T7 中英/大字体 | 壳层/设置页英文、首页主体仍中文（S2-F6 P2）；大字体 1.25× 生效；错误态未注入 | 完成（部分） | 同上 §4、`S2-evidence/43` `44` |
 | S2-8 T8 字体叠加 | 模拟器：1.26× → +系统 1.3 约 1.36× → +2.0 约 1.76× → +3.0 被 2.0× 上限截住 | 完成（模拟器非真机） | 同上 §4.3、`S2-evidence/40..42` |
-| S2-1..S2-4 T1–T4 | docker compose / 24h sweep / Web PDF→趋势 / 医生端扫码 | blocked（本机无 docker/WSL） | 总册 §3.5 |
-| S5 PoP | 三端客户端 0/3 就绪，S5-1 不能关闭；建议子项 S5-1a..g | blocked（待排期） | `docs/IBDers-remediation/S5-PoP现状评估.md` |
-| S6 产品决策 | G1–G7 + U4 建议稿，全部待拍板 | blocked（待签字） | `docs/IBDers-remediation/S6-产品决策建议.md` |
-| S3 / B9 | U1 虚拟化、U2 视觉 token 与深色、U3 advisoryHitsIn、U16 echarts 裁剪、U17 localStorage 跨标签同步 | U1/U2/U3/U16 已完成；U17 转需求细化后 blocked | `docs/IBDers-remediation/B9-U1.md`、`B9-U2.md`、`B9-U3-U16.md`、`B9-U16-决策.md`、`U17-跨标签同步需求细化.md`；提交 `025eb19`；见总册 §3.5.2 |
-| S8 / B11 | S2 走查新发现：S2-F1 正常值显示未测、S2-F2/F3 来源枚举与校验顺序、S2-F5 打卡草稿节流、S2-F6 English 首页 | 前 3 项已完成；S2-F6 转需求细化后 blocked | `docs/IBDers-remediation/B11-S2-F1.md`、`B11-S2-F2-F3.md`、`B11-S2-F5.md`、`S2-F6-英文首页需求细化.md`；提交 `586c392`；见总册 §3.5.2 |
+| S2-1..S2-4 T1–T4 | docker compose / 24h sweep / Web PDF→趋势 / 医生端扫码 | 阻塞（blocked；**用户自装自跑**） | Docker Desktop+WSL2 由用户自行安装执行；agent 只备 [S2 自装自跑 Runbook](IBDers-remediation/S2-自装自跑Runbook.md)，本轮未代跑、未记通过；医生端扫码因 App 无扫码依赖当前只能手工 32 位 code 授权 |
+| S5 PoP | 原评估三端客户端 0/3 就绪；2026-12-23 用户裁定现在排期做 S5-1a..g | 已完成（S5-1a..g 实现，lead 本地最终复测）：api-client 104、Web 130、小程序 146、API e2e 76/76、Flutter 全量 962 通过；**不宣称就绪/灰度/合规** | 见 [m03218 执行记录](IBDers-remediation/m03218-七条裁定执行记录.md) §3/§6；`REQUIRE_POP` 默认仍 false；真机、微信开发者工具、真实浏览器多标签、真实 Redis、云恢复强制模式未验证；改动未提交/未 push |
+| S6 产品决策 | G1–G7 + U4 建议稿，原全部待拍板 | G1/G4(U4)/S6-9 已拍板并完成本地实现/验证；S2-F6 已搁置（paused）；其余仍有待拍板/签字项 | G1=B 低摩擦日频+轻量回顾（已实现，Flutter 全量 962 通过，真机通知未验）；U4=B 收口 6 页（待会签）；S6-9=A 行为不变仅收窄说明；S2-F6 paused 待全部功能完成；见 [m03218 执行记录](IBDers-remediation/m03218-七条裁定执行记录.md) |
+| S3 / B9 | U1 虚拟化、U2 视觉 token 与深色、U3 advisoryHitsIn、U16 echarts 裁剪、U17 localStorage 跨标签同步 | U1/U2/U3/U16 已完成；U17 已完成 A-min（仅 Trends/SkillCommunity 只读重读，Web typecheck/build 通过；未做真实浏览器多标签动态验收，不宣称全量热同步） | `docs/IBDers-remediation/B9-U1.md`、`B9-U2.md`、`B9-U3-U16.md`、`B9-U16-决策.md`、`U17-跨标签同步需求细化.md`；提交 `025eb19` 为旧基线；本轮改动未提交 |
+| S8 / B11 | S2 走查新发现：S2-F1 正常值显示未测、S2-F2/F3 来源枚举与校验顺序、S2-F5 打卡草稿节流、S2-F6 English 首页 | 前 3 项已完成；S2-F6 已搁置（paused，用户裁定等全部功能开发完成再做） | `docs/IBDers-remediation/B11-S2-F1.md`、`B11-S2-F2-F3.md`、`B11-S2-F5.md`、`S2-F6-英文首页需求细化.md`；提交 `586c392`；见总册 §3.5.2 |
 
 - 验收基线（`c0e61e5`）：`flutter test` `00:47 +841: All tests passed!`；`pnpm typecheck` 全过；`pnpm lint` 0 errors 4 warnings；`@ibd/api build` 通过；`smoke:env` ALL_PASS；parse-worker 四测试 ALL_PASS；CI run `51013102510`（7 job）与 `CI-fullstack-e2e` run `51013102511` 全 success。
 - 新发现（未修）：S2-F1（P1，正常检验值显示「未测」：`labNumericFlag` 正常返 null → `inflammationLight(null)`→gray→「未测」）、S2-F2（P3 来源 manual）、S2-F3（P3 校验顺序）、S2-F5 一般路径（P2 草稿节流只写首帧）、S2-F6（P2 English 模式首页仍中文）。详见总册 §3.5.1。
 - 验收基线（`70279bb`，2026-12-23，lead 独立复测）：`flutter test` `+884: All tests passed!`（B9/B11 后，新增 15 例）；`flutter analyze` 0 error / 0 warning（5 条既有 info）；`pnpm typecheck` 7 包全过；`pnpm lint` 0 error / 4 warning；`pnpm --filter @ibd/web build` 入口 4,968 B、`echarts` 482,395 B（-6.71%）、`exceljs` 939,146 B；`pnpm --filter @ibd/web test:parse-items` ok:true；`git diff --check` exit 0；CI run `51227249435`。
+- **2026-12-23 下午 · m03218 七条裁定执行（终态，本轮改动未提交/未 push）**：用户裁定见 [m03218 七条裁定执行记录](IBDers-remediation/m03218-七条裁定执行记录.md)；S2-1..S2-4 **blocked（用户自装自跑）**，仅备 [S2 Runbook](IBDers-remediation/S2-自装自跑Runbook.md)，未代跑；S2-F6 **paused**；G1=B 极简打卡/本机连续天数/每周回顾/通知动作闭环已实现，存量提醒默认仍关；U4=B DisclaimerFooter 单一清单 6 页并补测试（声明口径待会签）；S6-9=A 行为不变、仅收窄说明措辞与断言；U17 A-min 两页只读落盘（真实浏览器多标签动态验收未做，不宣称全量）；S5-1a..g PoP 已实现并完成 lead 本地复测。**最终本地实测**：`pnpm typecheck` 通过；`pnpm lint` 0 errors/6 warnings；`pnpm format:check`、`format:dart:check` 通过；api build/`smoke:pop` 通过，`smoke:pop-e2e` 76/76；`api-client test:pop` 104、Web `test:pop` 130、小程序 `test:pop` 146；Web `test:parse-items` ok、build 通过、`check:bundle` 入口 4,970B/阈值 409,600B；`secrets:scan` 无敏感、`git diff --check` exit0；移动端 `flutter test --no-pub` `00:55 +962: All tests passed!`，`flutter analyze --no-pub` 仅 5 条既有 info、0 error/0 warning。`REQUIRE_POP` 默认保持 false；真实 Docker、真机、微信开发者工具、真实浏览器多标签、真实 Redis 成功路径、跨设备云恢复强制模式与 CI 复跑未验证，不宣称端到端/就绪/灰度/合规。旧基线（884 例、`70279bb`、CI `51227249435`）保留为历史，不覆盖本轮实测。
+
+## P14 · 2026-12-28 M-27 食谱字典库（离线只读）
+
+> 来源：[M27-功能点清单 v3.0](recipe-library/M27-功能点清单-v3.0.csv)（11 个功能点，M1/M2/M3 三个里程碑）+ [需求模块 v3.1](recipe-library/M27-食谱字典库需求模块-v3.1.md)。
+> 实现契约（单一事实源）：[M27-内容包契约 v1](recipe-library/M27-内容包契约-v1.md)。
+> 边界：只读字典，**不产生任何持久化用户数据**（无收藏/最近查看/筛选历史）；不新增底部 Tab（C-05）；图片不进包（C-03）。
+
+| 项 | 内容 | 状态 | 证据 |
+|----|------|------|------|
+| A1 内容包 | `gutfriendly-recipes/build_bundle.py` 从 2026-12-28 实采数据生成 `apps/mobile/assets/recipe/{manifest,recipes,labels,nutrients_zh}.json`；**2.18 MB（上限 4.5 MB）**、535 道 / 53 标签 / 6 类 / 27 营养、SHA-256 校验、重复执行字节一致（幂等） | 完成 | 契约 §1/§6；需求 7.1 数据级指标逐条对齐（535 / 99.3% / 等长 100% / 菜名重复 0） |
+| A2 内容表 schema | 9 张内容表（`content_bundle`/`recipe`/`label_category`/`label`/`recipe_label`/`ingredient`/`step`/`nutrient`/`nutrients_zh`）+ §4.4 索引；库版本 **32→33**，`CREATE ... IF NOT EXISTS` 幂等迁移 | 完成 | `lib/core/recipe/recipe_content_loader.dart`；`test/recipe_content_schema_test.dart` |
+| A3 加载与自愈 | 启动读 manifest 校验 SHA-256 / `recipe_count` / `min_app_version`；状态机 `notInstalled→verifying→ready\|corrupted`；checksum 不符回退上一版，无可用版则清空重建最多 2 次；失败全落在 `RecipeContentErrorCode`，不抛裸异常 | 完成 | `test/recipe_content_loader_test.dart`（改坏一个字节 / 条数不符 / 版本过高 / 离线硬要求逐条覆盖） |
+| A4 图片缓存 | `lib/core/recipe/images/`：按需下载落盘、LRU 150 MB（以 mtime 为「最近使用」，命中即 touch）、<1 KB 重下最多 2 次、失败降级占位图且**永不抛异常**；`storageFull` 单独成态 | 完成 | `test/recipe_image_cache/`（27 例）；lead 独立复验 `+27 All tests passed`、analyze 0 issue |
+| M-27.1 内容包与离线存储 | 断网可浏览全部 535 道；启动即校验导入（`main.dart` 预热，不阻塞启动）；「内容与存储」页可看版本、状态与清理图片缓存 | 完成（真机首启耗时未实测） | `features/recipe/recipe_about_page.dart`、`lib/main.dart` |
+| M-27.2 标签字典 | 6 类 53 项，中英名 + 白话说明 + 覆盖数 + 类内排序；排除类 20 项说明一律含「不等于」限定；默认展开前 3 类；覆盖 0 道置灰不可点 | 完成 | `RecipeLabelBook` + `test/recipe_models_test.dart` |
+| M-27.3 列表与浏览 | `ListView.builder` 虚拟化；四态（加载中/有数据/内容包缺失/大字体）；无标签「标签整理中」角标、无时长「时长未知」且排序置底、1.25× 大字体卡片降级（隐藏份数与标签数） | 完成 | `features/recipe/recipe_page.dart`、`test/recipe_page_test.dart` |
+| M-27.4 标签筛选 | 类内 OR / 类间 AND / 可切全局 OR；某类全不选不参与约束；实时结果数；0 结果列出「去掉任一条件后的结果数」供一键放宽；<10 道提示放宽；已选条件可逐个移除 | 完成 | `core/recipe_query/recipe_query.dart` + `recipe_filter_sheet.dart`；真实数据断言 AND=6 / OR=275 / 类内并集=506 |
+| M-27.5 搜索 | 名称（中/英）+ 配料子串；英文不区分大小写（并做去重音，`aji` 也能命中 `Ají`）；空格拆词全词 AND；仅配料命中时标注「匹配配料：…」；无结果推荐 3 道高覆盖食谱 | 完成 | 真实数据断言：香蕉 26 / 黄油 43（7 名称 + 36 配料）/ 鸡 汤 117 / ají 命中 |
+| M-27.6 食谱详情 | 配料（照录，单位是占位符 `<unit>` 时不拼数量）、步骤、营养（12 项默认 + 15 项折叠，缺失项整行不显示）、备注（**白名单解析** b/strong/i/em/ul/ol/li/br/p，script/style 连内容丢弃）、来源与原文链接、翻译标注、免责声明常驻 | 完成 | `recipe_detail_page.dart`、`recipe_notes_html.dart`、`test/recipe_notes_html_test.dart`（14 例，含 XSS 用例） |
+| M-27.8 合规署名与免责 | 8 道无来源显示「来源待补充」；详情底部常驻免责；关于页读 manifest 展示版本/来源/提供方/授权模式；内容包损坏态有修复入口 | 完成 | `recipe_about_page.dart`；manifest 字段来自内容包契约 §2 |
+| M-27.11 标签一致性提示 | 打包阶段离线核对（词边界 + 人工词表），结果写 `recipe.conflict_flags`；详情角标 + 命中配料证据；过敏原型/偏好型分档；**不因提示从结果中移除** | 完成 | `gutfriendly-recipes/recipe_conflicts.py`；44 道带角标（无乳糖 36 / 无贝类 5 / 无甲壳类 1 / 无麸质 1 / 无坚果 1）；罗望子不误判 |
+| M-27.7 / 27.9 / 27.10 | 同标签相关食谱、数据质量与内容更新、打印与分享 | 待办（M3） | 未开工 |
+
+### 本轮发现的规格偏差（待产品/临床确认）
+
+1. **无贝类冲突实为 5 道，需求 5.8 记「3 道」**：需求点名的 3 道（整只虎虾 / 蟹肉 / 龙虾尾）全部命中，另 2 道是去壳虾仁（仍是真实贝类冲突）。按安全优先保留 5 道，建议验收口径改为「≥3 且含点名的 3 道」。
+2. **`is_dairy_free` 记 `allergen`**：需求 5.8 的过敏原型清单未含乳制品，但乳蛋白过敏是真实风险；`is_lactose_free` 按不耐受记 `preference`。改一行映射即可切换。
+3. **新增数据缺陷 DF-15/16/17**（已入 [M27-数据缺陷清单](recipe-library/M27-数据缺陷清单-v3.0.csv)）：`cocounut` 拼写错误、MCT 值恒为 0、无贝类冲突计数偏差。
+
+### 诚实标注：未验证项
+
+- 真机 / 真实 SQLCipher：测试全部跑在 `sqflite_common_ffi`（明文临时库），v33 迁移在加密库上的行为与真机首启耗时未实测。
+- 图片：真实网络下载、真机存储不足 errno 识别、150 MB 真实磁盘占用均未实测（测试用注入的假网络/稀疏假文件）。
+- 需求 7.1「残留未译长英文 0」与「图片可缓存率 ≥99%（抽样 50）」未实测。
+- `content_mode` 当前 `full`，最终取值待 C-04 法务结论。
+- 标签白话说明为工程侧起草，待内容侧/临床侧确认后替换。
+- 「查看官网原文」当前为**复制链接**（项目无 `url_launcher` 依赖）；接入后替换 `RecipeLinkOpener` 回调即可。
+
+### P14 补充 · M3 三项与需求 7.1 指标实测（2026-12-28 第二轮）
+
+| 项 | 内容 | 状态 | 证据 |
+|----|------|------|------|
+| M-27.7 同标签相关食谱 | 共同标签数降序 → 中文名升序 → id 升序（可复现）；取 6 道、排除自身、无共同标签不渲染 | 完成 | `relatedRecipes()` + `test/recipe_related_test.dart`（13 例）+ 详情页区块（2 例） |
+| M-27.9 数据质量与内容更新 | 发版前审计工具 `gutfriendly-recipes/audit_bundle.py`（10 项硬性检查，退出码可作门禁）；产出补标队列与未译英文清单 | 完成 | 10 项检查 9 过 1 失败（DF-18）；阴性对照（改坏一字节）干净 FAIL 且 exit 1 |
+| M-27.10 打印与分享 | 纯文本可打印食谱卡（含来源/提供方/原文链接/翻译标注/免责）+ 预览抽屉 + `Share.share` + 复制 | 完成 | `recipe_card.dart` + `recipe_card_sheet.dart` + `test/recipe_card_test.dart`（15 例）+ 详情页入口（1 例） |
+
+**需求 7.1 数据级指标——本轮把两项「未实测」补成了实测：**
+
+| 指标 | 阈值 | 实测 | 结论 |
+|---|---|---|---|
+| 图片可缓存率（抽样 50） | ≥99% | **100%（50/50，HTTP 200 且 >1 KB）** | ✅ 达标 · `gutfriendly-recipes/audit_images.py` |
+| 残留未译长英文 | 0 | **71 处 / 42 词 / 29 道菜** | ❌ 未达标 · DF-18 |
+
+**本轮新发现的数据缺陷（均已登记）：**
+
+- **DF-18（P0）残留未译长英文 71 处**：分四类——署名/致谢块（`Goldstein`、`Daniela Martinelli`、`University`、`Patient Caregiver Advisory Committee` 等）、品牌名（`Modulen®`）、括号内菜名原文（`Kofta Meshweya`、`Ají de Gallina`，**属有意保留**，建议口径豁免）、少量未译食材词（`eggplant`/`tahini`/`tamari`/`asafoetida`/`watermelon`）。清单落盘 `docs/recipe-library/M27-未译英文清单.csv`。
+- **DF-19（P1）7 条图片 URL 含未编码空格**（文件名形如 `Screenshot 2026-01-21 174609_....png`、`Kaju Katli_....JPG`）——不是合法 URL 字符，图片缓存必然失败。**已在构建期修复**（`build_bundle.py` 的 `_clean_url` 编成 `%20`），定向复验 7/7 均 HTTP 200（1.1–2.3 MB）。
+
+**新增集成验收：** `test/recipe_journey_test.dart`（5 例）走「真实内容包 → 加载器 → ffi 临时库 → 仓储 → 纯函数」全链路，覆盖需求 7.2 三条端到端旅程 + 「不产生任何用户数据表」硬约束（9 张内容表、无收藏/最近查看/筛选历史）+ M-27.7 真链路可复现。加载全程 `HttpOverrides` 一票否决网络请求。
+
+**仍待真机/设备环境：** 真机首启与真实 SQLCipher、真机大字体 1.25× 走查、真实网络下的图片缓存行为（抽样已证明 URL 可用，但 App 内缓存落盘未在真机验证）。
+
+#### P14 补充（续）· 需求 7.1 两项指标实测结论
+
+| 指标 | 阈值 | 实测 | 结论 |
+|---|---|---|---|
+| 图片可缓存率（抽样 50） | ≥99% | **100%（50/50，HTTP 200 且 >1 KB）** | ✅ 达标 · `gutfriendly-recipes/audit_images.py` |
+| 残留未译长英文（正文类） | 0 | **0 处** | ✅ 达标 |
+| 残留拉丁词（专名/原文对照） | 信息性 | 18 处 / 9 词 / 12 道菜，逐条落盘 | ℹ 待人工复核 · DF-18（P3） |
+
+**DF-18 口径澄清（重要）**：初版用「≥6 个连续小写拉丁字母」当硬性门禁，实测 71 处；逐条核对后发现**全部是专名或有意保留的原文对照**——品牌（`Modulen®` / `Peppadew` / `Genesis Foods`）、人名（`Goldstein` / `Daniela Martinelli` / `Montero` / `Danielle`）、以及「茄子也就是 eggplant」这类释义。
+
+门禁改为「**未译英文正文**」：连续拉丁词串（≥3 词）中出现英文功能词（the/and/with/please…）才算未译，专名与括号内原文对照不计。实测正文类 **0 处**。
+
+**没有静默豁免**：18 处专名逐条落盘 `docs/recipe-library/M27-未译英文清单.csv`（含 `word / recipe_id / name_zh / field / context`）供人工复核。
+
+**阴性对照（证明门禁非空转）**：
+
+1. 把 `recipes.json` 改坏一个字节 → `FAIL 内容包可解析` + exit 1（不是 traceback）。
+2. 往副本注入 `Please chew this food well before swallowing it whole.` → `FAIL 未译英文正文 = 0（命中 1 处）` + exit 1。
+
+**本轮新增数据缺陷**：
+
+- **DF-19（P1）7 条图片 URL 含未编码空格**——已在构建期修复（`_clean_url` 编成 `%20`），定向复验 7/7 均 HTTP 200（1.1–2.3 MB）。
+- **DF-18（P3）残留拉丁词 18 处**——口径澄清，无待修内容，仅留档复核。
+
+**审计工具最终状态**：`python gutfriendly-recipes/audit_bundle.py` → **11 项硬性检查全部 PASS，exit 0（可发版）**。

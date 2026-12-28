@@ -41,3 +41,7 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    # M-27.1 食谱字典库内容包（manifest + recipes + labels + nutrients_zh），
+    # 随 App 内置、离线只读；图片不进包（C-03），由图片缓存层按需下载。
+    - assets/recipe/

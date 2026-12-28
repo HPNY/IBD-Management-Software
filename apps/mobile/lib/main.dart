@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
@@ -8,6 +10,8 @@ import 'core/auth/token_store.dart';
 import 'core/diagnostics/diagnostics_prefs.dart';
 import 'core/i18n/app_locale.dart';
 import 'core/identity/local_identity.dart';
+import 'core/notify/local_notify.dart';
+import 'core/recipe/recipe_library.dart';
 import 'core/ui/accessibility.dart';
 import 'core/db/local_db.dart';
 import 'core/ui/theme.dart';
@@ -35,6 +39,22 @@ Future<void> main() async {
     dbError = e;
   }
 
+  // M-27.1：启动即校验并导入食谱内容包（离线只读）。
+  // 不 await：首启导入 535 道食谱不应拖慢启动，食谱页会自己 await bootstrap()
+  // （加载器单飞，两处拿到同一个 Future）。失败也不阻断启动——页面据 status
+  // 展示「损坏」态与修复入口。
+  unawaited(_warmRecipeContent());
+
+  // G1-MVP-4：应用启动只注册通知回调并读取冷启动点击，不主动请求系统权限。
+  // 权限由提醒调度或用户在添加药物时显式同意后再请求。
+  try {
+    await LocalNotifyService.instance
+        .init(requestPermission: false)
+        .timeout(const Duration(seconds: 3));
+  } catch (_) {
+    // 通知初始化失败不影响主流程；后续调度会再次尝试初始化。
+  }
+
   runApp(
     _buildRoot(
       identity: identity,
@@ -45,6 +65,15 @@ Future<void> main() async {
       dbError: dbError,
     ),
   );
+}
+
+/// 预热食谱内容包；任何失败都吞掉（食谱字典不可用不影响其他功能）。
+Future<void> _warmRecipeContent() async {
+  try {
+    await RecipeLibrary.instance.bootstrap();
+  } catch (_) {
+    // 页面会据 RecipeLibrary.status 展示修复入口。
+  }
 }
 
 /// 根组件：库正常则进 App，异常则进恢复页；恢复成功后原地重建。

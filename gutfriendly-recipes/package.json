@@ -1,0 +1,6 @@
+{
+  "name": "gfr-scrape",
+  "private": true,
+  "type": "commonjs",
+  "dependencies": { "playwright": "1.66.1" }
+}

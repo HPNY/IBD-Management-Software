@@ -27,7 +27,9 @@ class LocalDb {
 
   /// V13-41：当前库结构版本。`PRAGMA user_version` 应等于该值；
   /// 「数据体检」第 1 项据此判定是否需要升级。改动迁移时请同步 +1。
-  static const int schemaVersion = 32;
+  ///
+  /// v33：M-27.1（任务 A2）新增 9 张**内容表**（食谱字典库），纯新增、可回滚。
+  static const int schemaVersion = 33;
 
   Database? _db;
   Future<Database>? _opening;
@@ -243,6 +245,8 @@ class LocalDb {
     await ensureDiseaseEventTable(db);
     // R14-11：发作预警评估记录（时间/级别/触发项 + 摘要复制）。
     await ensureFlareAssessmentTable(db);
+    // M-27.1（A2）：食谱字典库内容表（离线只读，无用户数据）。
+    await ensureRecipeContentTables(db);
     await db.execute('''
       CREATE TABLE IF NOT EXISTS medications (
         id TEXT PRIMARY KEY,
@@ -656,6 +660,12 @@ class LocalDb {
       // R14-11：发作预警评估记录表（每次评估留时间/级别/触发项，供历史与摘要复制）。
       await ensureFlareAssessmentTable(db);
     }
+    if (from < 33) {
+      // M-27.1（A2）：食谱字典库 9 张内容表 + 索引。
+      // 内容是随 App 内置的字典（离线只读），不产生用户数据，因此不进备份/导出；
+      // 迁移只做 CREATE ... IF NOT EXISTS，重复执行不报错、不丢数据（幂等）。
+      await ensureRecipeContentTables(db);
+    }
   }
 
   /// R14-11：`flare_assessments` 表（onCreate / v32 迁移共用，幂等）。
@@ -676,6 +686,180 @@ class LocalDb {
     ''');
     await db.execute(
       'CREATE INDEX IF NOT EXISTS idx_flare_assessments_at ON flare_assessments (assessed_at DESC)',
+    );
+  }
+
+  /// M-27.1（任务 A2）：食谱字典库的 9 张**内容表**（onCreate / v33 迁移共用，幂等）。
+  ///
+  /// 内容是随 App 内置的离线字典（`assets/recipe/`），**不产生任何用户数据**：
+  /// 不建用户表，不做收藏 / 最近查看 / 筛选历史，也不进备份与导出。
+  /// 字段口径见 `docs/recipe-library/M27-数据字典-v3.0.csv` 与需求 4.2；
+  /// 索引见需求 4.4（535 条规模，筛选用 SQL 直接聚合，不建 facets 预计算表）。
+  ///
+  /// 幂等：全部 `CREATE ... IF NOT EXISTS`，重复执行不报错、不清空、不丢数据。
+  /// 可回滚：本迁移只新增表与索引，不改任何既有表；回滚只需删掉这 9 张表。
+  Future<void> ensureRecipeContentTables(DatabaseExecutor db) async {
+    // 4.2.1 内容包：一行 = 一次成功导入的内容包版本（历史版本保留，is_active 标记当前）。
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS content_bundle (
+        version TEXT PRIMARY KEY,
+        checksum TEXT NOT NULL,
+        checksum_algorithm TEXT NOT NULL DEFAULT 'sha256',
+        recipe_count INTEGER NOT NULL,
+        label_count INTEGER NOT NULL DEFAULT 0,
+        label_category_count INTEGER NOT NULL DEFAULT 0,
+        nutrient_count INTEGER NOT NULL DEFAULT 0,
+        min_app_version TEXT,
+        published_at TEXT NOT NULL DEFAULT '',
+        content_mode TEXT NOT NULL DEFAULT 'full',
+        source_name TEXT,
+        source_url TEXT,
+        provider TEXT,
+        translation_note TEXT,
+        loaded_at TEXT NOT NULL,
+        is_active INTEGER NOT NULL DEFAULT 0
+      )
+    ''');
+
+    // 4.2.2 食谱：source_url / image_url 外链可空（source_name 有 8 道为空需降级）；
+    // conflict_flags 是标签与配料的冲突角标数组，按 JSON 文本存（M-27.11）；
+    // content_version 记录本行来自哪个内容包版本，便于增量更新定位。
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS recipe (
+        id TEXT PRIMARY KEY,
+        name_zh TEXT NOT NULL,
+        name_en TEXT NOT NULL,
+        slug TEXT NOT NULL,
+        source_url TEXT,
+        servings REAL NOT NULL,
+        total_minutes INTEGER,
+        image_url TEXT,
+        image_local TEXT,
+        source_name TEXT,
+        provider TEXT,
+        notes_html TEXT,
+        notes_zh TEXT,
+        label_count INTEGER NOT NULL DEFAULT 0,
+        conflict_flags TEXT NOT NULL DEFAULT '[]',
+        content_version TEXT NOT NULL
+      )
+    ''');
+
+    // 4.2.3 标签：6 类分类字典 + 53 项标签。
+    // label.category_id 是**逻辑外键**（内容包已校验分类存在）：不建物理外键，
+    // 以便 5.2「忽略未知分类」的兜底在库层也成立，不会让整包导入失败。
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS label_category (
+        category_id TEXT PRIMARY KEY,
+        category_zh TEXT NOT NULL,
+        category_en TEXT NOT NULL,
+        sort_order INTEGER NOT NULL
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS label (
+        tag_id TEXT PRIMARY KEY,
+        category_id TEXT NOT NULL,
+        label_zh TEXT NOT NULL,
+        label_en TEXT NOT NULL,
+        explainer_zh TEXT,
+        polarity TEXT NOT NULL,
+        recipe_count INTEGER NOT NULL DEFAULT 0,
+        sort_order INTEGER NOT NULL DEFAULT 0,
+        in_source_filter INTEGER NOT NULL DEFAULT 0
+      )
+    ''');
+
+    // 4.2.4 食谱与标签多对多（复合主键）。
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS recipe_label (
+        recipe_id TEXT NOT NULL REFERENCES recipe(id) ON DELETE CASCADE,
+        tag_id TEXT NOT NULL REFERENCES label(tag_id) ON DELETE CASCADE,
+        PRIMARY KEY (recipe_id, tag_id)
+      )
+    ''');
+
+    // 4.2.5 配料 / 步骤 / 营养。seq 从 1 起（与「第几步」的展示口径一致）；
+    // 配料原文照录（源字段 text / text_zh），不做实体归一；未计量保持 NULL 不写 0。
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS ingredient (
+        recipe_id TEXT NOT NULL REFERENCES recipe(id) ON DELETE CASCADE,
+        seq INTEGER NOT NULL,
+        raw_en TEXT NOT NULL,
+        raw_zh TEXT NOT NULL,
+        quantity REAL,
+        unit_raw TEXT,
+        grams REAL,
+        PRIMARY KEY (recipe_id, seq)
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS step (
+        recipe_id TEXT NOT NULL REFERENCES recipe(id) ON DELETE CASCADE,
+        seq INTEGER NOT NULL,
+        text_zh TEXT NOT NULL,
+        text_en TEXT NOT NULL,
+        PRIMARY KEY (recipe_id, seq)
+      )
+    ''');
+    // 营养：每份一个键一行；label_zh 由内容包 nutrients_zh.json 提供（源数据只有英文 key）。
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS nutrient (
+        recipe_id TEXT NOT NULL REFERENCES recipe(id) ON DELETE CASCADE,
+        nutrient_key TEXT NOT NULL,
+        label_zh TEXT NOT NULL,
+        value REAL NOT NULL,
+        unit TEXT NOT NULL,
+        per TEXT NOT NULL DEFAULT '每份',
+        PRIMARY KEY (recipe_id, nutrient_key)
+      )
+    ''');
+
+    // 27 项营养的中文名 / 单位 / 覆盖率 / 是否默认展示（顺序按内容包给定的顺序）。
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS nutrients_zh (
+        nutrient_key TEXT PRIMARY KEY,
+        label_zh TEXT NOT NULL,
+        unit TEXT,
+        coverage REAL,
+        recipe_count INTEGER,
+        is_default INTEGER NOT NULL DEFAULT 0,
+        sort_order INTEGER NOT NULL DEFAULT 0
+      )
+    ''');
+
+    // ---- 索引（需求 4.4）
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_recipe_name_zh ON recipe (name_zh)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_recipe_name_en ON recipe (name_en)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_recipe_label_count ON recipe (label_count)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_recipe_total_minutes ON recipe (total_minutes)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_ingredient_raw_zh ON ingredient (raw_zh)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_ingredient_raw_en ON ingredient (raw_en)',
+    );
+    // 标签筛选（复合索引前导列 tag_id）与详情页取标签各一条。
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_recipe_label_tag ON recipe_label (tag_id, recipe_id)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_recipe_label_recipe ON recipe_label (recipe_id)',
+    );
+    // 筛选面板按分类取标签（需求 5.2：类内按 sort_order）。
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_label_category_sort ON label_category (sort_order)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_label_sort ON label (category_id, sort_order)',
     );
   }
 

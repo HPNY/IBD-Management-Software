@@ -1,0 +1,42 @@
+import json,io,sys,re
+sys.stdout.reconfigure(encoding='utf-8')
+base=r'C:\Users\huangmingyu\Desktop\IBD Management Software\gutfriendly-recipes'
+inp=json.load(io.open(base+r'\zh\batches\batch_14_in.json',encoding='utf-8'))
+out=json.load(io.open(base+r'\zh\trans\batch_14_out.json',encoding='utf-8'))
+cjk=re.compile(r'[\u4e00-\u9fff]')
+fails=[]
+def ck(c,m):
+    if not c: fails.append(m)
+ck(isinstance(out,list),'output not a JSON array')
+ck(len(inp)==len(out),'length mismatch %d vs %d'%(len(inp),len(out)))
+for i,(a,b) in enumerate(zip(inp,out)):
+    t='item[%d] id=%s'%(i,a['id'])
+    ck(a['id']==b['id'],t+' id/order mismatch')
+    ck(sorted(b.keys())==['id','ingredients','name','notes','steps'],t+' key set wrong')
+    ck(len(a['ingredients'])==len(b['ingredients']),t+' ingredients len %d vs %d'%(len(a['ingredients']),len(b['ingredients'])))
+    ck(len(a['steps'])==len(b['steps']),t+' steps len %d vs %d'%(len(a['steps']),len(b['steps'])))
+    ck(cjk.search(b['name']),t+' name lacks CJK')
+    for j,s in enumerate(b['ingredients']): ck(isinstance(s,str) and cjk.search(s),t+' ingredient[%d] lacks CJK'%j)
+    for j,s in enumerate(b['steps']): ck(isinstance(s,str) and cjk.search(s),t+' step[%d] lacks CJK'%j)
+    if b['notes'] not in (None,''): ck(cjk.search(b['notes']),t+' notes lacks CJK')
+    if a['notes'] is None: ck(b['notes'] is None,t+' notes should be null')
+    for f in ('name','ingredients','steps'):
+        src=a[f] if f=='name' else ' '.join(a[f])
+        dst=b[f] if f=='name' else ' '.join(b[f])
+        for n in re.findall(r'\d+',src): ck(n in dst,t+' '+f+' missing number '+n)
+    if a['notes']:
+        for n in re.findall(r'\d+',a['notes']): ck(n in (b['notes'] or ''),t+' notes missing number '+n)
+alltext=lambda r: r['name']+' '+' '.join(r['ingredients'])+' '+' '.join(r['steps'])+' '+(r['notes'] or '')
+numok=all(all(n in alltext(b) for n in re.findall(r'\d+',alltext(a))) for a,b in zip(inp,out))
+cjkok=all(cjk.search(b['name']) and all(cjk.search(s) for s in b['ingredients']) and all(cjk.search(s) for s in b['steps']) and (b['notes'] in (None,'') or cjk.search(b['notes'])) for b in out)
+print('1 json_parsable=pass  recipes=%d input=%d'%(len(out),len(inp)))
+print('2 length_equal=%s'%(len(inp)==len(out)))
+print('3 id_and_order_identical=%s'%all(x['id']==y['id'] for x,y in zip(inp,out)))
+print('4 per_item_ingredient_len=%s  step_len=%s'%(all(len(x['ingredients'])==len(y['ingredients']) for x,y in zip(inp,out)),all(len(x['steps'])==len(y['steps']) for x,y in zip(inp,out))))
+print('5 cjk_on_all_nonempty=%s'%cjkok)
+print('6 numbers_preserved=%s'%numok)
+print('totals: ingredients=%d steps=%d'%(sum(len(r['ingredients']) for r in out),sum(len(r['steps']) for r in out)))
+print('empty-notes ids:',[b['id'] for b in out if b['notes']==''])
+print('null-notes count:',sum(1 for b in out if b['notes'] is None))
+print('FAILS:',len(fails))
+for f in fails: print(' -',f)

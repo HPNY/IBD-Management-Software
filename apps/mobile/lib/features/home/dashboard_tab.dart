@@ -3,6 +3,8 @@ import 'package:provider/provider.dart';
 
 import '../../core/activity/activity_service.dart';
 import '../../core/db/repositories.dart';
+import '../../core/engagement/streak.dart';
+import '../../core/engagement/weekly_review.dart';
 import '../../core/i18n/app_locale.dart';
 import '../../core/identity/local_identity.dart';
 import '../../core/injection/injection_schedule.dart';
@@ -15,8 +17,12 @@ import '../analysis/trend_page.dart';
 import '../lab/lab_entry_page.dart';
 import '../lab/lab_records_page.dart';
 import '../medication/medication_page.dart';
+import '../recipe/recipe_page.dart';
 import '../shell_page.dart';
+import '../symptom/quick_checkin_page.dart';
+import '../symptom/symptom_backfill_page.dart';
 import 'activity_detail_page.dart';
+import 'weekly_review_card.dart';
 
 /// R14-17 壳层文案查表：可空 Provider 查找，无 Provider 时回落中文
 /// （既有测试只提供 AccessibilityPrefs，不提供 AppLocale）。
@@ -75,6 +81,11 @@ class _DashboardTabState extends State<DashboardTab> {
   String _recheckLabel = '';
   bool _recheckWarn = false;
 
+  // G1：本机连续记录 + 每周回顾（全部来自 symptom_diaries，不联网）
+  CheckinStreak _streak = const CheckinStreak.none();
+  bool _streakEnabled = true;
+  WeeklyReview? _review;
+
   /// 本机数据读取失败提示。非空时首页必须显式告知，
   /// 不得把读取失败静默渲染成"0 条记录 / 无待打针"（U1）。
   String? _loadError;
@@ -119,6 +130,24 @@ class _DashboardTabState extends State<DashboardTab> {
         recheckLabel = '';
       }
 
+      final now = DateTime.now();
+      final streak = computeStreak(
+        symptoms.map((s) => '${s['date'] ?? ''}'),
+        today: now,
+      );
+      var streakEnabled = true;
+      try {
+        streakEnabled = await EngagementPrefs.loadStreakEnabled();
+      } catch (_) {
+        streakEnabled = true;
+      }
+      final review = buildWeeklyReview(
+        symptomRows: symptoms,
+        now: now,
+        nextInjectionLabel: next == null ? null : countdown,
+        nextRecheckLabel: recheckLabel.isEmpty ? null : recheckLabel,
+      );
+
       if (!mounted) return;
       setState(() {
         _dueInj = dueSoon;
@@ -131,6 +160,9 @@ class _DashboardTabState extends State<DashboardTab> {
         _medsNow = meds;
         _countdownLabel = countdown;
         _countdownWarn = days != null && days <= 3;
+        _streak = streak;
+        _streakEnabled = streakEnabled;
+        _review = review;
         _loadError = null;
       });
     } catch (_) {
@@ -152,6 +184,31 @@ class _DashboardTabState extends State<DashboardTab> {
     await Navigator.of(context)
         .push(MaterialPageRoute<void>(builder: (_) => page));
     if (mounted) _loadStats();
+  }
+
+  /// G1 MVP-1：从今日卡主 CTA 进入极简打卡；保存后立即重算今日状态。
+  Future<void> _openQuickCheckin() async {
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => QuickCheckinPage(repo: widget.symptomRepo),
+      ),
+    );
+    if (saved == true && mounted) await _loadStats();
+  }
+
+  /// G1 MVP-3：回顾卡的补录入口；补录写入后连续天数/回顾自然更新。
+  Future<void> _openBackfill() async {
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => SymptomBackfillPage(repo: widget.symptomRepo),
+      ),
+    );
+    if (saved == true && mounted) await _loadStats();
+  }
+
+  Future<void> _toggleStreak(bool enabled) async {
+    await EngagementPrefs.saveStreakEnabled(enabled);
+    if (mounted) setState(() => _streakEnabled = enabled);
   }
 
   ({String label, String state, IbdMetricTone tone}) _trioSpot(
@@ -190,8 +247,14 @@ class _DashboardTabState extends State<DashboardTab> {
             _TodayCard(
               symptomDone: _symptomToday,
               dueInjections: _dueInj.length,
+              onQuick: _openQuickCheckin,
               onSymptom: () => widget.onOpen(ShellTabs.checkIn),
               onInjection: () => widget.onOpen(ShellTabs.injection),
+              nextInjection: _countdownLabel == '无待打针' ? null : _countdownLabel,
+              nextRecheck: _recheckLabel.isEmpty ? null : _recheckLabel,
+              streak: _streak,
+              streakEnabled: _streakEnabled,
+              onToggleStreak: _toggleStreak,
             ),
             // G1：疾病活动度卡（PRD §2.6.1）
             _ActivityCard(
@@ -217,6 +280,9 @@ class _DashboardTabState extends State<DashboardTab> {
                           '${_medsNow[1]['drugName'] ?? _medsNow[1]['drug_name'] ?? ''} 等 ${_medsNow.length} 项',
               onTap: () => _push(const ActivityDetailPage()),
             ),
+            // G1 MVP-3：每周回顾卡（事实、空态；漏记给补录出口，不评判）
+            if (_review != null)
+              WeeklyReviewCard(review: _review!, onBackfill: _openBackfill),
             // 简洁模式：只留「今日待办 + 疾病活动度」两块，检验双卡在下方单独渲染。
             // 原实现只藏了一条隐私横幅，等于没生效——用户开了简洁模式，
             // 首屏还是一模一样（U8 真机走查发现）。
@@ -285,6 +351,18 @@ class _DashboardTabState extends State<DashboardTab> {
                           ),
                         ],
                       ),
+                    ),
+                    const SizedBox(height: 12),
+                    // M-27 食谱字典：C-05 已确认不新增底部 Tab，走首页快捷入口。
+                    // 离线只读，不产生任何用户数据，因此不进「本机数据」区。
+                    _ModuleCard(
+                      icon: Icons.menu_book_rounded,
+                      title: '食谱字典',
+                      // 评审 S3：不写死条数——内容包升级后条数会变，
+                      // 写死会让文案失真。
+                      subtitle: '离线食谱 · 按标签查',
+                      color: const Color(0xFF0EA5E9),
+                      onTap: () => _push(const RecipePage()),
                     ),
                   ],
                 ),
@@ -540,18 +618,37 @@ class _TodayCard extends StatelessWidget {
   const _TodayCard({
     required this.symptomDone,
     required this.dueInjections,
+    required this.onQuick,
     required this.onSymptom,
     required this.onInjection,
+    required this.nextInjection,
+    required this.nextRecheck,
+    required this.streak,
+    required this.streakEnabled,
+    required this.onToggleStreak,
   });
 
   final bool symptomDone;
   final int dueInjections;
+  final VoidCallback onQuick;
   final VoidCallback onSymptom;
   final VoidCallback onInjection;
+  final String? nextInjection;
+  final String? nextRecheck;
+  final CheckinStreak streak;
+  final bool streakEnabled;
+  final ValueChanged<bool> onToggleStreak;
 
   @override
   Widget build(BuildContext context) {
+    // 主按钮在明暗下取不同的"底/字"组合：
+    // 浅色 = 白底 + 深青字（5.47:1）；暗色 = 亮青底 + 深底字（≈11:1）。
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final filledBg = isDark ? context.ibd.brandInk : Colors.white;
+    final filledFg = isDark ? context.ibd.bg : context.ibd.brandInk;
+    final injectionLabel = dueInjections > 0 ? '注射 $dueInjections 针' : '注射排期';
     return Container(
+      key: const ValueKey('g1_today_card'),
       margin: const EdgeInsets.fromLTRB(20, 12, 20, 8),
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
@@ -571,36 +668,173 @@ class _TodayCard extends StatelessWidget {
             style: const TextStyle(color: Colors.white, fontSize: 13),
           ),
           const SizedBox(height: 8),
-          Text(
-            symptomDone ? '症状已打卡 · 很好' : '记得完成今日症状打卡',
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 20,
-              fontWeight: FontWeight.w700,
-              height: 1.3,
+          if (symptomDone) ...[
+            const Row(
+              children: [
+                Icon(Icons.check_circle_rounded, color: Colors.white, size: 22),
+                SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    '今日已完成',
+                    key: ValueKey('g1_today_done'),
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 21,
+                      fontWeight: FontWeight.w800,
+                      height: 1.3,
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(
-                child: _TodayAction(
-                  label: symptomDone ? '修改打卡' : '症状打卡',
-                  icon: Icons.favorite_rounded,
+            const SizedBox(height: 10),
+            Text('下次注射 · ${nextInjection ?? '暂无计划'}',
+                key: const ValueKey('g1_today_next_injection'),
+                style: const TextStyle(
+                    color: Colors.white, fontSize: 13.5, height: 1.4)),
+            const SizedBox(height: 3),
+            Text('下次复查 · ${nextRecheck ?? '暂无安排'}',
+                key: const ValueKey('g1_today_next_recheck'),
+                style: const TextStyle(
+                    color: Colors.white, fontSize: 13.5, height: 1.4)),
+            const SizedBox(height: 14),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                _TodayAction(
+                  key: const ValueKey('g1_today_adjust'),
+                  label: '调整今日记录',
+                  icon: Icons.edit_rounded,
+                  onTap: onQuick,
+                ),
+                _TodayAction(
+                  key: const ValueKey('g1_today_detail_cta'),
+                  label: '详细记录',
+                  icon: Icons.edit_note_rounded,
                   onTap: onSymptom,
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _TodayAction(
-                  label: dueInjections > 0 ? '注射 $dueInjections' : '注射排期',
+                _TodayAction(
+                  key: const ValueKey('g1_today_injection'),
+                  label: injectionLabel,
                   icon: Icons.vaccines_rounded,
-                  filled: dueInjections > 0,
                   onTap: onInjection,
                 ),
+              ],
+            ),
+          ] else ...[
+            const Text(
+              '今天还没有记录',
+              key: ValueKey('g1_today_pending'),
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 21,
+                fontWeight: FontWeight.w800,
+                height: 1.3,
               ),
-            ],
-          ),
+            ),
+            const SizedBox(height: 4),
+            const Text('只需 5 项核心记录，约 30 秒；其余项目可稍后补充。',
+                style:
+                    TextStyle(color: Colors.white, fontSize: 13, height: 1.4)),
+            const SizedBox(height: 14),
+            SizedBox(
+              width: double.infinity,
+              child: Material(
+                color: filledBg,
+                borderRadius: BorderRadius.circular(14),
+                child: InkWell(
+                  key: const ValueKey('g1_today_primary_cta'),
+                  onTap: onQuick,
+                  borderRadius: BorderRadius.circular(14),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                        vertical: 14, horizontal: 12),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.bolt_rounded, size: 20, color: filledFg),
+                        const SizedBox(width: 6),
+                        Text('极简打卡',
+                            style: TextStyle(
+                                color: filledFg,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 16)),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                _TodayAction(
+                  key: const ValueKey('g1_today_detail_cta'),
+                  label: '详细记录',
+                  icon: Icons.edit_note_rounded,
+                  onTap: onSymptom,
+                ),
+                _TodayAction(
+                  key: const ValueKey('g1_today_injection'),
+                  label: injectionLabel,
+                  icon: Icons.vaccines_rounded,
+                  onTap: onInjection,
+                ),
+              ],
+            ),
+          ],
+          const SizedBox(height: 12),
+          Container(height: 1, color: Colors.white.withValues(alpha: 0.18)),
+          const SizedBox(height: 6),
+          if (streakEnabled)
+            Row(
+              children: [
+                const Icon(Icons.calendar_today_rounded,
+                    size: 15, color: Colors.white70),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    streakSummary(streak),
+                    key: const ValueKey('g1_streak_text'),
+                    style: const TextStyle(
+                        color: Colors.white, fontSize: 12.5, height: 1.35),
+                  ),
+                ),
+                IconButton(
+                  key: const ValueKey('g1_streak_hide'),
+                  tooltip: '关闭连续记录展示',
+                  onPressed: () => onToggleStreak(false),
+                  visualDensity: VisualDensity.compact,
+                  iconSize: 18,
+                  color: Colors.white70,
+                  icon: const Icon(Icons.visibility_off_outlined),
+                ),
+              ],
+            )
+          else
+            Row(
+              children: [
+                const Expanded(
+                  child: Text('连续记录已关闭（记录照常保存）',
+                      key: ValueKey('g1_streak_off_text'),
+                      style: TextStyle(color: Colors.white70, fontSize: 12.5)),
+                ),
+                TextButton(
+                  key: const ValueKey('g1_streak_show'),
+                  onPressed: () => onToggleStreak(true),
+                  style: TextButton.styleFrom(
+                    foregroundColor: Colors.white,
+                    visualDensity: VisualDensity.compact,
+                    textStyle: const TextStyle(
+                        fontSize: 12.5, fontWeight: FontWeight.w700),
+                  ),
+                  child: const Text('开启'),
+                ),
+              ],
+            ),
         ],
       ),
     );
@@ -609,49 +843,38 @@ class _TodayCard extends StatelessWidget {
 
 class _TodayAction extends StatelessWidget {
   const _TodayAction({
+    super.key,
     required this.label,
     required this.icon,
     required this.onTap,
-    this.filled = false,
   });
 
   final String label;
   final IconData icon;
   final VoidCallback onTap;
-  final bool filled;
 
   @override
   Widget build(BuildContext context) {
-    // 主按钮在明暗下取不同的"底/字"组合：
-    // 浅色 = 白底 + 深青字（5.47:1）；暗色 = 亮青底 + 深底字（≈11:1）。
-    // 若沿用"白底 + brandInk 字"，暗色下 brandInk 是亮青，压白底几乎不可读。
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final filledBg = isDark ? context.ibd.brandInk : Colors.white;
-    final filledFg = isDark ? context.ibd.bg : context.ibd.brandInk;
+    // 次按钮用"压暗"而非"提亮"：白色半透明叠在深绿上会拉低白字对比度
     return Material(
-      // 次按钮用"压暗"而非"提亮"：白色半透明叠在深绿上会拉低白字对比度
-      color: filled ? filledBg : Colors.black.withValues(alpha: 0.16),
-      borderRadius: BorderRadius.circular(14),
+      color: Colors.black.withValues(alpha: 0.16),
+      borderRadius: BorderRadius.circular(12),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(12),
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
+          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
           child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                icon,
-                size: 18,
-                color: filled ? filledFg : Colors.white,
-              ),
-              const SizedBox(width: 8),
+              Icon(icon, size: 17, color: Colors.white),
+              const SizedBox(width: 6),
               Text(
                 label,
-                style: TextStyle(
-                  color: filled ? filledFg : Colors.white,
+                style: const TextStyle(
+                  color: Colors.white,
                   fontWeight: FontWeight.w700,
-                  fontSize: 14,
+                  fontSize: 13.5,
                 ),
               ),
             ],

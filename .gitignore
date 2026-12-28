@@ -39,3 +39,12 @@ GoogleService-Info.plist
 apps/mobile/cap.txt
 apps/mobile/full-test*.txt
 var-gaps.txt
+
+# M-27 食谱内容管线的派生数据（约 30 MB）。
+# 内容包本身已提交在 apps/mobile/assets/recipe/，App 不需要这些中间产物；
+# 重新生成见 gutfriendly-recipes/README.md。
+# （脚本本身保留入库，便于复现管线。）
+gutfriendly-recipes/output/
+gutfriendly-recipes/raw/
+gutfriendly-recipes/zh/trans/
+gutfriendly-recipes/zh/batches/

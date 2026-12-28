@@ -1,0 +1,163 @@
+[
+ {
+  "batch": "batch_01",
+  "recipes": 22,
+  "chars": 21059,
+  "in": "zh/batches/batch_01_in.json",
+  "out": "zh/trans/batch_01_out.json"
+ },
+ {
+  "batch": "batch_02",
+  "recipes": 22,
+  "chars": 21014,
+  "in": "zh/batches/batch_02_in.json",
+  "out": "zh/trans/batch_02_out.json"
+ },
+ {
+  "batch": "batch_03",
+  "recipes": 22,
+  "chars": 21049,
+  "in": "zh/batches/batch_03_in.json",
+  "out": "zh/trans/batch_03_out.json"
+ },
+ {
+  "batch": "batch_04",
+  "recipes": 24,
+  "chars": 21200,
+  "in": "zh/batches/batch_04_in.json",
+  "out": "zh/trans/batch_04_out.json"
+ },
+ {
+  "batch": "batch_05",
+  "recipes": 24,
+  "chars": 21210,
+  "in": "zh/batches/batch_05_in.json",
+  "out": "zh/trans/batch_05_out.json"
+ },
+ {
+  "batch": "batch_06",
+  "recipes": 24,
+  "chars": 21174,
+  "in": "zh/batches/batch_06_in.json",
+  "out": "zh/trans/batch_06_out.json"
+ },
+ {
+  "batch": "batch_07",
+  "recipes": 24,
+  "chars": 21194,
+  "in": "zh/batches/batch_07_in.json",
+  "out": "zh/trans/batch_07_out.json"
+ },
+ {
+  "batch": "batch_08",
+  "recipes": 24,
+  "chars": 21143,
+  "in": "zh/batches/batch_08_in.json",
+  "out": "zh/trans/batch_08_out.json"
+ },
+ {
+  "batch": "batch_09",
+  "recipes": 23,
+  "chars": 21060,
+  "in": "zh/batches/batch_09_in.json",
+  "out": "zh/trans/batch_09_out.json"
+ },
+ {
+  "batch": "batch_10",
+  "recipes": 23,
+  "chars": 21045,
+  "in": "zh/batches/batch_10_in.json",
+  "out": "zh/trans/batch_10_out.json"
+ },
+ {
+  "batch": "batch_11",
+  "recipes": 23,
+  "chars": 21039,
+  "in": "zh/batches/batch_11_in.json",
+  "out": "zh/trans/batch_11_out.json"
+ },
+ {
+  "batch": "batch_12",
+  "recipes": 24,
+  "chars": 21175,
+  "in": "zh/batches/batch_12_in.json",
+  "out": "zh/trans/batch_12_out.json"
+ },
+ {
+  "batch": "batch_13",
+  "recipes": 23,
+  "chars": 21025,
+  "in": "zh/batches/batch_13_in.json",
+  "out": "zh/trans/batch_13_out.json"
+ },
+ {
+  "batch": "batch_14",
+  "recipes": 23,
+  "chars": 21052,
+  "in": "zh/batches/batch_14_in.json",
+  "out": "zh/trans/batch_14_out.json"
+ },
+ {
+  "batch": "batch_15",
+  "recipes": 23,
+  "chars": 21032,
+  "in": "zh/batches/batch_15_in.json",
+  "out": "zh/trans/batch_15_out.json"
+ },
+ {
+  "batch": "batch_16",
+  "recipes": 23,
+  "chars": 21019,
+  "in": "zh/batches/batch_16_in.json",
+  "out": "zh/trans/batch_16_out.json"
+ },
+ {
+  "batch": "batch_17",
+  "recipes": 23,
+  "chars": 21028,
+  "in": "zh/batches/batch_17_in.json",
+  "out": "zh/trans/batch_17_out.json"
+ },
+ {
+  "batch": "batch_18",
+  "recipes": 23,
+  "chars": 21064,
+  "in": "zh/batches/batch_18_in.json",
+  "out": "zh/trans/batch_18_out.json"
+ },
+ {
+  "batch": "batch_19",
+  "recipes": 23,
+  "chars": 21016,
+  "in": "zh/batches/batch_19_in.json",
+  "out": "zh/trans/batch_19_out.json"
+ },
+ {
+  "batch": "batch_20",
+  "recipes": 24,
+  "chars": 21231,
+  "in": "zh/batches/batch_20_in.json",
+  "out": "zh/trans/batch_20_out.json"
+ },
+ {
+  "batch": "batch_21",
+  "recipes": 24,
+  "chars": 21234,
+  "in": "zh/batches/batch_21_in.json",
+  "out": "zh/trans/batch_21_out.json"
+ },
+ {
+  "batch": "batch_22",
+  "recipes": 23,
+  "chars": 21062,
+  "in": "zh/batches/batch_22_in.json",
+  "out": "zh/trans/batch_22_out.json"
+ },
+ {
+  "batch": "batch_23",
+  "recipes": 24,
+  "chars": 21231,
+  "in": "zh/batches/batch_23_in.json",
+  "out": "zh/trans/batch_23_out.json"
+ }
+]
