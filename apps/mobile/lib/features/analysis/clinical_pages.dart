@@ -1125,7 +1125,7 @@ class _VisitSummaryPageState extends State<VisitSummaryPage> {
               icon: const Icon(Icons.refresh_rounded, size: 18),
               label: const Text('重新生成'),
             ),
-            // 页脚常驻非诊断声明（与 5 个解读页同一组件，R14-12 保留）。
+            // 页脚常驻非诊断声明（与其余必挂页面同一 DisclaimerFooter 组件，R14-12 保留）。
             const DisclaimerFooter(),
           ],
         ),

@@ -109,14 +109,15 @@ class AppLocale extends ChangeNotifier {
       'largeFontDesc': '文字放大 1.25×，叠加系统字号后最大 2 倍',
       'simpleMode': '简洁模式',
       // B1/P0-1：文案必须准确描述新隐藏范围——检验是核心闭环，不藏。
-      'simpleModeDesc': '隐藏快捷入口与次要卡片；保留今日待办、疾病活动度、检验录入与记录',
-      'simpleModeNote': '隐藏快捷入口与次要卡片；检验录入与记录保留',
+      // S6-9（已确认维持现状）：简洁模式还隐藏次要记录入口，文案仅保留「检验」记录，避免被理解为全部记录。
+      'simpleModeDesc': '隐藏快捷入口、次要卡片与次要记录入口；保留今日待办、疾病活动度、检验录入与检验记录',
+      'simpleModeNote': '隐藏快捷入口、次要卡片与次要记录入口；仅检验录入与检验记录保留',
       // 首页
       'greetingMorning': '早上好',
       'greetingAfternoon': '下午好',
       'greetingEvening': '晚上好',
       'todayCard': '今日管理',
-      'simpleModeOnNote': '简洁模式已开启 · 显示今日待办、疾病活动度与检验，可在「我的 → 可用性」关闭',
+      'simpleModeOnNote': '简洁模式已开启 · 保留今日待办、疾病活动度、检验录入与检验记录，可在「我的 → 可用性」关闭',
       // 分析页分组标题
       'secTrend': '趋势与时间线',
       'secRecords': '记录与明细',
@@ -153,14 +154,15 @@ class AppLocale extends ChangeNotifier {
       'largeFontDesc': 'Text scaled 1.25×, up to 2× with system size',
       'simpleMode': 'Simple mode',
       'simpleModeDesc':
-          'Hides shortcut entries and secondary cards; today\'s tasks, disease activity and lab entry/records stay available',
-      'simpleModeNote': 'Hides shortcut entries and secondary cards; lab entry and records stay available',
+          'Hides shortcut entries, secondary cards and secondary record entries; today\'s tasks, disease activity, and lab entry and lab records stay available',
+      'simpleModeNote':
+          'Hides shortcut entries, secondary cards and secondary record entries; only lab entry and lab records stay available',
       'greetingMorning': 'Good morning',
       'greetingAfternoon': 'Good afternoon',
       'greetingEvening': 'Good evening',
       'todayCard': 'Today',
       'simpleModeOnNote':
-          'Simple mode is on: today\'s tasks, disease activity and lab are shown. Turn it off in Me → Accessibility.',
+          'Simple mode is on: today\'s tasks, disease activity, lab entry and lab records stay available. Turn it off in Me → Accessibility.',
       'secTrend': 'Trends & timeline',
       'secRecords': 'Records & details',
       'secVisits': 'Visits & reports',

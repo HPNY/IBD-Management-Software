@@ -122,6 +122,18 @@ void main() {
 
       expect(kAnalysisSimpleHiddenTitles.length, 13);
       expect(kAnalysisSimpleKeptTitles.length, 9);
+      // S6-9=A（2026-12-23 已确认）：简洁模式隐藏的次要记录入口是预期行为，
+      // 不改变隐藏逻辑；用固定清单锁定用户确认的 5 项，防未来误恢复或误删。
+      for (final title in const [
+        '疾病事件',
+        '不良反应',
+        '营养状态',
+        '心理筛查',
+        '就诊摘要',
+      ]) {
+        expect(kAnalysisSimpleHiddenTitles, contains(title),
+            reason: 'S6-9 已确认隐藏：$title');
+      }
       for (final title in kAnalysisSimpleHiddenTitles) {
         expect(find.text(title), findsNothing, reason: '应被隐藏：$title');
       }
@@ -180,7 +192,7 @@ void main() {
         '可用性（大字/简洁）',
         '密文备份 / 恢复（可选）',
         '简洁模式',
-        '隐藏快捷入口与次要卡片；检验录入与记录保留',
+        '隐藏快捷入口、次要卡片与次要记录入口；仅检验录入与检验记录保留',
       ]) {
         expect(find.text(title, skipOffstage: false), findsWidgets,
             reason: '应保留：$title');

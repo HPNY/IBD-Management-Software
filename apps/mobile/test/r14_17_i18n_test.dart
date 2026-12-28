@@ -23,7 +23,18 @@ void main() {
       expect(loc.isZh, isTrue);
       expect(loc.t('tabHome'), '首页');
       expect(loc.t('analysisTitle'), '分析与病程');
-      expect(loc.t('simpleModeNote'), '隐藏快捷入口与次要卡片；检验录入与记录保留');
+      expect(loc.t('simpleModeNote'), '隐藏快捷入口、次要卡片与次要记录入口；仅检验录入与检验记录保留');
+      expect(loc.t('simpleModeDesc'), contains('检验录入与检验记录'));
+      expect(loc.t('simpleModeDesc'), isNot(contains('检验录入与记录')));
+      expect(loc.t('simpleModeOnNote'), contains('检验录入与检验记录'));
+      await loc.setLocale('en');
+      expect(loc.t('simpleModeNote'),
+          'Hides shortcut entries, secondary cards and secondary record entries; only lab entry and lab records stay available');
+      expect(loc.t('simpleModeDesc'), contains('lab records stay available'));
+      expect(loc.t('simpleModeDesc'), isNot(contains('lab entry/records')));
+      expect(loc.t('simpleModeOnNote'),
+          contains('lab entry and lab records stay available'));
+      expect(loc.t('simpleModeOnNote'), isNot(contains('and lab are shown')));
     });
 
     test('normalize 只接受 zh/en/system，脏数据回落 zh', () {
@@ -86,7 +97,7 @@ void main() {
     test('AppLocale.zh() 静态查表可用于无 Provider 场景', () {
       expect(AppLocale.zh('tabHome'), '首页');
       expect(AppLocale.zh('tabMe'), '我的');
-      expect(AppLocale.zh('simpleModeNote'), '隐藏快捷入口与次要卡片；检验录入与记录保留');
+      expect(AppLocale.zh('simpleModeNote'), '隐藏快捷入口、次要卡片与次要记录入口；仅检验录入与检验记录保留');
     });
   });
 

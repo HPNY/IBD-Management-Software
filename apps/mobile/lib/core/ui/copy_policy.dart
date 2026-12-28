@@ -29,13 +29,20 @@ const List<String> kAdvisoryPhrases = <String>[
 /// 解读页允许出现的「边界声明」关键片段（PRD §1.5 三边界）。
 const String kBoundaryMarker = '只记录、只提醒、只描述趋势';
 
-/// 解读类页面（V13-01 定义的 5 个）：底部必须常驻 [DisclaimerFooter]。
+/// 必须挂 [DisclaimerFooter] 的页面清单（唯一事实源，U4=B 收口为 6 页）。
+///
+/// 条目为页面文件名，在 `lib/` 下按文件名唯一对应一个文件；新增或移除必挂页
+/// 只改这里，`test/boundary_copy_test.dart` 直接引用本清单并逐页断言页脚挂载。
+/// 除 V13-01 定义的 5 个解读类页面外，含就诊摘要页 `VisitSummaryPage`
+/// （`features/analysis/clinical_pages.dart`）。时间轴页与量表页是否纳入
+/// 尚待产品/法务另议，当前不在此清单内。
 const List<String> kInterpretationPages = <String>[
   'activity_detail_page.dart',
   'drug_review_page.dart',
   'flare_page.dart',
   'ai_rules_page.dart',
-  'food_stool_page.dart'
+  'food_stool_page.dart',
+  'clinical_pages.dart'
 ];
 
 /// 提示语句式：出现症状变化时引导「复诊时向医生出示」，不给项目与时间。
