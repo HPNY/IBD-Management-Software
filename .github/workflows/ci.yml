@@ -50,6 +50,10 @@ jobs:
       - name: Pop proof smoke
         run: pnpm --filter @ibd/api smoke:pop
 
+      # S5-1e：PoP 服务端契约 + 真实 HTTP 端到端（Ed25519 三元组 / 观察计数 / 会话 nonce / X-PoP 守卫）
+      - name: Pop e2e smoke
+        run: pnpm --filter @ibd/api smoke:pop-e2e
+
       - name: Smoke entities (pg-mem)
         run: pnpm --filter @ibd/api smoke:entities
 

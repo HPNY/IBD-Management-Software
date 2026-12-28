@@ -34,10 +34,19 @@ class SettingsPage extends StatefulWidget {
     super.key,
     this.embedded = false,
     this.syncOn = false,
+    this.restoreSyncApi,
+    this.backupService,
   });
 
   final bool embedded;
   final bool syncOn;
+
+  /// [pop-restore] 仅供测试注入云端恢复的 SyncApi；null 时用真实网络客户端。
+  /// 只用于「从云端恢复（换机）」，不影响普通上传/云同步路径。
+  final SyncApi? restoreSyncApi;
+
+  /// 仅供测试注入备份服务；null 时使用真实 [BackupService]。
+  final BackupService? backupService;
 
   @override
   State<SettingsPage> createState() => _SettingsPageState();
@@ -45,7 +54,7 @@ class SettingsPage extends StatefulWidget {
 
 class _SettingsPageState extends State<SettingsPage> {
   late final BackupService _backup =
-      BackupService(context.read<LocalIdentity>().uuid);
+      widget.backupService ?? BackupService(context.read<LocalIdentity>().uuid);
   late PushService _push;
   bool _pushReady = false;
   bool _busy = false;
@@ -224,8 +233,7 @@ class _SettingsPageState extends State<SettingsPage> {
     if (!mounted) return;
     setState(() {
       _medHour = temp;
-      _message =
-          _tf('settings.msgMedicationTimeChanged', args: {'t': '$temp'});
+      _message = _tf('settings.msgMedicationTimeChanged', args: {'t': '$temp'});
     });
   }
 
@@ -261,8 +269,7 @@ class _SettingsPageState extends State<SettingsPage> {
     if (!mounted) return;
     setState(() {
       _followups = next;
-      _message =
-          _tf('settings.msgFollowupAdded', args: {'d': date});
+      _message = _tf('settings.msgFollowupAdded', args: {'d': date});
     });
   }
 
@@ -426,11 +433,10 @@ class _SettingsPageState extends State<SettingsPage> {
       _message = null;
     });
     try {
-      final session = await SyncApi(ApiConfig.dev()).syncSession(sourceId);
-      final list = await SyncApi(ApiConfig.dev()).listCipher(
-        token: session['accessToken'] as String,
-        appUserId: sourceId,
-      );
+      // [pop-restore] 仅恢复路径：先正常 PoP；服务端明确返回 PoP 异钥 409 时
+      // 由 SyncApi.listCipherForRestore 重试一次旧协议并读取快照。其他失败不降级。
+      final api = widget.restoreSyncApi ?? SyncApi(ApiConfig.dev());
+      final list = await api.listCipherForRestore(appUserId: sourceId);
       if (list.isEmpty) {
         setState(() => _message = _t('settings.msgNoSnapshot'));
         return;
@@ -472,8 +478,7 @@ class _SettingsPageState extends State<SettingsPage> {
         salt: snap['kdfSalt'] as String?,
         sourceAppUserId: sourceId,
       );
-      setState(() => _message =
-          _tf('settings.msgRestored', args: {'n': '$n'}));
+      setState(() => _message = _tf('settings.msgRestored', args: {'n': '$n'}));
     } catch (e) {
       setState(() => _message =
           _tf('settings.msgRestoreFailed', args: {'e': ibdErrorMessage(e)}));
@@ -487,8 +492,7 @@ class _SettingsPageState extends State<SettingsPage> {
     try {
       final path = await _backup.exportToFile();
       await Share.shareXFiles([XFile(path)], text: _t('settings.shareText'));
-      setState(() =>
-          _message = _tf('settings.msgExported', args: {'p': path}));
+      setState(() => _message = _tf('settings.msgExported', args: {'p': path}));
     } catch (e) {
       setState(() => _message =
           _tf('settings.msgExportFailed', args: {'e': ibdErrorMessage(e)}));
@@ -986,8 +990,8 @@ class _SettingsPageState extends State<SettingsPage> {
               title: Text(t('settings.enablePush')),
               subtitle: Text(
                 _push.optIn
-                    ? t('settings.pushOnStatus').replaceAll(
-                        '{t}', _push.registeredTokenPrefix ?? '—')
+                    ? t('settings.pushOnStatus')
+                        .replaceAll('{t}', _push.registeredTokenPrefix ?? '—')
                     : t('settings.pushOffStatus'),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
@@ -1037,15 +1041,13 @@ class _SettingsPageState extends State<SettingsPage> {
                     _dbProbe!['error'] != null
                         ? '${_dbProbe!['error']}'
                         : t('settings.sqlCipherSummary')
-                            .replaceAll(
-                                '{p}', '${_dbProbe!['cipherProvider']}')
+                            .replaceAll('{p}', '${_dbProbe!['cipherProvider']}')
                             .replaceAll(
                                 '{k}',
                                 _dbProbe!['hasKey'] == true
                                     ? t('settings.sqlCipherKeyGenerated')
                                     : t('settings.sqlCipherKeyMissing'))
-                            .replaceAll(
-                                '{s}', '${_dbProbe!['sizeBytes']}'),
+                            .replaceAll('{s}', '${_dbProbe!['sizeBytes']}'),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -1183,8 +1185,8 @@ class _PhoneLinkCard extends StatelessWidget {
                   final ok = await showDialog<bool>(
                     context: context,
                     builder: (ctx) => AlertDialog(
-                      title:
-                          Text(settingsText(context, 'settings.revokeLinkTitle')),
+                      title: Text(
+                          settingsText(context, 'settings.revokeLinkTitle')),
                       content: Text(
                         settingsText(context, 'settings.revokeLinkBody'),
                       ),

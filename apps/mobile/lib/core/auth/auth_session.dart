@@ -4,14 +4,28 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../api/api_config.dart';
+import 'pop_signer.dart';
 import 'token_store.dart';
 
 class AuthSession extends ChangeNotifier {
-  AuthSession(this._config, this._store);
+  /// [popStore] 为 PoP 密钥/nonce 存储（默认 flutter_secure_storage；测试可注入
+  /// [MemoryKeyValueStore]）；[client] 仅供测试注入 MockClient，传入后由调用方负责关闭。
+  AuthSession(this._config, this._store,
+      {KeyValueStore? popStore, http.Client? client})
+      : _popStore = popStore,
+        _client = client ?? http.Client(),
+        _ownsClient = client == null;
 
   /// 短时解析会话：仅内存 token，不持久化。
-  factory AuthSession.parseSession(String accessToken, String appUserId) {
-    final s = AuthSession(ApiConfig.dev(), TokenStore());
+  factory AuthSession.parseSession(
+    String accessToken,
+    String appUserId, {
+    KeyValueStore? popStore,
+    http.Client? client,
+    TokenStore? tokenStore,
+  }) {
+    final s = AuthSession(ApiConfig.dev(), tokenStore ?? TokenStore(),
+        popStore: popStore, client: client);
     s._tokens = AuthTokens(
       accessToken: accessToken,
       refreshToken: '',
@@ -24,14 +38,26 @@ class AuthSession extends ChangeNotifier {
   ///
   /// P0-1：此前多处用 `parseSession('', uuid)` 造了空 token 的假会话，
   /// 请求头变成 `Bearer `，接口恒 401。要么换真 token，要么隐藏入口。
-  static Future<AuthSession> mintParseSession(String appUserId) async {
+  static Future<AuthSession> mintParseSession(
+    String appUserId, {
+    KeyValueStore? popStore,
+    http.Client? client,
+  }) async {
     final config = ApiConfig.dev();
-    final client = http.Client();
+    final httpClient = client ?? http.Client();
+    final ownsClient = client == null;
     try {
-      final res = await client.post(
-        config.uri('/api/v1/auth/parse-session'),
-        headers: {'content-type': 'application/json'},
-        body: jsonEncode({'appUserId': appUserId}),
+      // S5-1d：会话请求注入 PoP 三元组（devicePubKey/popNonce/popSignature）；
+      // 一次性 nonce 轮换、保存响应 nonce、旧 nonce 401 重试均在 helper 内。
+      final res = await postWithPopSession(
+        appUserId: appUserId,
+        store: popStore,
+        body: {'appUserId': appUserId},
+        post: (body) => httpClient.post(
+          config.uri('/api/v1/auth/parse-session'),
+          headers: {'content-type': 'application/json'},
+          body: jsonEncode(body),
+        ),
       );
       if (res.statusCode < 200 || res.statusCode >= 300) {
         throw Exception(
@@ -45,15 +71,18 @@ class AuthSession extends ChangeNotifier {
       if (token == null || token.isEmpty) {
         throw Exception('parse-session returned empty token');
       }
-      return AuthSession.parseSession(token, appUserId);
+      return AuthSession.parseSession(token, appUserId,
+          popStore: popStore, client: client);
     } finally {
-      client.close();
+      if (ownsClient) httpClient.close();
     }
   }
 
   final ApiConfig _config;
   final TokenStore _store;
-  final http.Client _client = http.Client();
+  final KeyValueStore? _popStore;
+  final http.Client _client;
+  final bool _ownsClient;
 
   AuthTokens? _tokens;
   AuthTokens? get tokens => _tokens;
@@ -137,12 +166,38 @@ class AuthSession extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// 仅 Bearer 的同步头（保留旧调用形态）。受保护请求请用 [authHeadersFor]，
+  /// 它还会附带按本次请求新 nonce 签名的 `X-PoP`。
   Map<String, String> authHeaders([Map<String, String>? extra]) {
     final access = _tokens?.accessToken;
     return {
       if (access != null) 'authorization': 'Bearer $access',
       ...?extra,
     };
+  }
+
+  /// S5-1g：受保护请求的鉴权头。带 accessToken 时统一附带 `X-PoP`：
+  /// 设备密钥按 token 归属的 appUserId（[AuthTokens.userId]）取用；
+  /// 签名原文 `METHOD|pathname|nonce`，[pathname] 传 Uri.path（不含 query）。
+  /// 每次调用（含 401 刷新后的重试）都生成新 nonce；没有 accessToken 时
+  /// 返回空头，不生成 X-PoP。
+  Future<Map<String, String>> authHeadersFor(
+    String method,
+    String pathname,
+  ) async {
+    final t = _tokens;
+    final access = t?.accessToken;
+    if (t == null || access == null || access.isEmpty) {
+      return <String, String>{};
+    }
+    final headers = <String, String>{'authorization': 'Bearer $access'};
+    headers.addAll(await popRequestHeaders(
+      appUserId: t.userId,
+      method: method,
+      pathname: pathname,
+      store: _popStore,
+    ));
+    return headers;
   }
 
   void _ensureOk(http.Response res, String op) {
@@ -155,7 +210,7 @@ class AuthSession extends ChangeNotifier {
 
   @override
   void dispose() {
-    _client.close();
+    if (_ownsClient) _client.close();
     super.dispose();
   }
 }

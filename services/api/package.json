@@ -19,6 +19,7 @@
     "smoke:migration": "ts-node --transpile-only scripts/migration-smoke.ts",
     "smoke:env": "ts-node --transpile-only scripts/env-guard-smoke.ts",
     "smoke:pop": "ts-node --transpile-only scripts/pop-smoke.ts",
+    "smoke:pop-e2e": "ts-node --transpile-only scripts/pop-e2e-smoke.ts",
     "smoke:push-copy": "ts-node --transpile-only scripts/push-copy-smoke.ts",
     "smoke:skill-community": "ts-node --transpile-only scripts/skill-community-scrub-smoke.ts",
     "smoke:parse-source": "ts-node --transpile-only scripts/parse-source-smoke.ts",

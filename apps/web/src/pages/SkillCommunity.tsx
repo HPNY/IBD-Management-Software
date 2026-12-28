@@ -1,6 +1,13 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { ParseSkill, ParseSkillItemRule } from "@ibd/domain-types";
-import { createClient, type IbdApiClient } from "@ibd/api-client";
+import {
+  createClient,
+  createSessionProof,
+  IDENTITY_STORAGE_KEY,
+  newAppUserId,
+  type IbdApiClient,
+} from "@ibd/api-client";
+import { getWebPopSigner } from "../lib/web-pop";
 
 const STORAGE_KEY = "ibd_web_skills";
 
@@ -40,11 +47,36 @@ function localScrubErrors(skill: ParseSkill): string[] {
   return errors;
 }
 
+// S5-1b：PoP 会话必须绑定一个真实的 appUserId。历史上 Web 只读 key 不写入；
+// 首次缺失时生成 UUID v4 并写回同一 localStorage 键，保证密钥按 appUserId 持久复用。
+export function communityAppUserId(): string {
+  const existing = localStorage.getItem(IDENTITY_STORAGE_KEY);
+  if (existing) return existing;
+  const uid = newAppUserId();
+  localStorage.setItem(IDENTITY_STORAGE_KEY, uid);
+  return uid;
+}
+
 function makeClient(): IbdApiClient {
   return createClient({
     baseUrl: import.meta.env.VITE_IBD_API_BASE ?? "",
-    appUserId: localStorage.getItem("ibd_app_user_uuid") ?? undefined,
+    appUserId: communityAppUserId(),
   });
+}
+
+/** S5-1b：给社区 client 注入该 appUserId 专属 signer 并换取 PoP 会话（导出供自测验证真实接入路径）。 */
+export async function ensureCommunityAuth(api: IbdApiClient): Promise<IbdApiClient> {
+  const appUserId = api.appUserId;
+  if (!appUserId) throw new Error("缺少社区匿名身份，无法生成 PoP 会话");
+  // S5-1b：每次会话用该 uid 专属 signer 的随机新 nonce 签三元组；
+  // 注入同一 signer 后，后续社区请求由 api-client 自动携带 X-PoP。
+  // getWebPopSigner 持久化失败时 fail-closed：此处直接抛出，不设置 signer、不调用 communitySession。
+  const signer = await getWebPopSigner(appUserId);
+  api.setPopSigner(signer);
+  const pop = await createSessionProof(signer, appUserId);
+  const s = await api.communitySession(pop);
+  api.setToken(s.accessToken);
+  return api;
 }
 
 /** T6.1：Skill 社区（匿名发布 / 浏览 / 评分 / 协作）。 */
@@ -66,11 +98,7 @@ export default function SkillCommunity() {
     }[];
   } | null>(null);
 
-  const ensureAuth = useCallback(async (api: IbdApiClient) => {
-    const s = await api.communitySession();
-    api.setToken(s.accessToken);
-    return api;
-  }, []);
+  const ensureAuth = useCallback(ensureCommunityAuth, []);
 
   const refresh = useCallback(async () => {
     setBusy(true);
@@ -91,7 +119,23 @@ export default function SkillCommunity() {
     void refresh();
   }, [refresh]);
 
-  const localSkills = useMemo(() => loadLocal(), [msg]);
+  const [localSkills, setLocalSkills] = useState<ParseSkill[]>(() => loadLocal());
+
+  // U17 A-min：只读订阅跨标签本地模板变化（不写回，不重置搜索/评分输入）。
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.storageArea !== window.localStorage) return;
+      if (e.key !== STORAGE_KEY && e.key !== null) return;
+      setLocalSkills(loadLocal());
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
+
+  // 本页的发布/导入状态变化仍触发重读，保持既有同标签行为。
+  useEffect(() => {
+    setLocalSkills(loadLocal());
+  }, [msg]);
 
   const publishLocal = async (skill: ParseSkill) => {
     const errs = localScrubErrors(skill);
@@ -141,6 +185,7 @@ export default function SkillCommunity() {
       const next = loadLocal();
       next.push(imported);
       persistLocal(next);
+      setLocalSkills(loadLocal());
       setMsg(`已导入本地 Skill 模板：${imported.hospital} · ${imported.reportType}`);
     } catch (e) {
       setMsg(`导入失败：${e}`);
@@ -183,7 +228,8 @@ export default function SkillCommunity() {
     <div style={{ padding: 24, maxWidth: 880, margin: "0 auto" }}>
       <h1>Skill 社区</h1>
       <p style={{ color: "#64748B", fontSize: 13 }}>
-        匿名分享医院报告解析模板（仅 Skill 规则 JSON，不含原始病历/报告）。发布前会做脱敏检查；列表按综合分排序。
+        匿名分享医院报告解析模板（仅 Skill 规则
+        JSON，不含原始病历/报告）。发布前会做脱敏检查；列表按综合分排序。
       </p>
 
       <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
@@ -205,9 +251,7 @@ export default function SkillCommunity() {
       )}
 
       <h2 style={{ fontSize: 16 }}>社区模板（综合分 Top）</h2>
-      {list.length === 0 && (
-        <div className="msg">暂无社区模板（可从下方本地模板发布）</div>
-      )}
+      {list.length === 0 && <div className="msg">暂无社区模板（可从下方本地模板发布）</div>}
       <ul style={{ listStyle: "none", padding: 0 }}>
         {list.map((s, idx) => (
           <li
@@ -224,8 +268,8 @@ export default function SkillCommunity() {
               {s.hospital} · {s.reportType}
             </div>
             <div style={{ fontSize: 12.5, color: "#64748B" }}>
-              v{s.currentVersion ?? "—"} · 使用 {s.usageCount} · 评分{" "}
-              {s.ratingAvg ?? "—"}（{s.ratingCount}）· 综合 {s.composite}
+              v{s.currentVersion ?? "—"} · 使用 {s.usageCount} · 评分 {s.ratingAvg ?? "—"}（
+              {s.ratingCount}）· 综合 {s.composite}
             </div>
             <div style={{ marginTop: 8, display: "flex", gap: 8 }}>
               <button type="button" onClick={() => void loadDetail(s)}>
@@ -248,8 +292,8 @@ export default function SkillCommunity() {
             {detail.versions.map((v) => (
               <li key={v.id} style={{ fontSize: 13 }}>
                 v{v.version}
-                {v.parentVersion ? ` ← ${v.parentVersion}` : ""} · items{" "}
-                {v.itemCount} · 使用 {v.usageCount}
+                {v.parentVersion ? ` ← ${v.parentVersion}` : ""} · items {v.itemCount} · 使用{" "}
+                {v.usageCount}
               </li>
             ))}
           </ul>
@@ -305,9 +349,7 @@ export default function SkillCommunity() {
             </button>
           </li>
         ))}
-        {localSkills.length === 0 && (
-          <li className="msg">先到「Skill 模板」保存本地模板</li>
-        )}
+        {localSkills.length === 0 && <li className="msg">先到「Skill 模板」保存本地模板</li>}
       </ul>
 
       <p style={{ fontSize: 12, color: "#64748B" }}>

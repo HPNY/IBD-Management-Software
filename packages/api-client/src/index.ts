@@ -1,6 +1,11 @@
 // 共享 API 客户端（小程序 / PC Web / 医生端）
 // 类型来自 @ibd/domain-types；契约见 openapi.yaml
 
+import { createPopHeader } from "./pop";
+import type { PopSigner, PopSessionProof, SessionResponse } from "./pop";
+
+export * from "./pop";
+
 // 无 @types/node：窄化 process 形状，兼容浏览器 typeof 守卫。
 declare const process: { env?: Record<string, string | undefined> } | undefined;
 
@@ -66,8 +71,7 @@ export const BACKUP_FORMAT_V2 = "ibders.backup.v2";
 export const BACKUP_SCHEMA_VERSION = 2;
 
 export type DecodeBackupResult =
-  | { ok: true; data: Record<string, unknown> }
-  | { ok: false; reason: string };
+  { ok: true; data: Record<string, unknown> } | { ok: false; reason: string };
 
 /** 只保留契约内的 17 个键，其余字段一律丢弃（防止把任意 JSON 当备份导入）。 */
 export function encodeBackup(payload: Record<string, unknown>): string {
@@ -149,6 +153,8 @@ export interface ApiClientOptions {
   accessToken?: string;
   appUserId?: string;
   fetchImpl?: typeof fetch;
+  /** 可选 PoP 签名器：注入后，带 accessToken 的请求会自动附加 X-PoP 头。 */
+  popSigner?: PopSigner;
 }
 
 export interface LabItemDto {
@@ -504,24 +510,43 @@ export class IbdApiClient {
   private accessToken: string | null;
   readonly appUserId: string | null;
   private readonly fetchImpl: typeof fetch;
+  private _popSigner: PopSigner | null;
 
   constructor(opts: ApiClientOptions = {}) {
     this.baseUrl = (opts.baseUrl ?? API_BASE).replace(/\/$/, "");
     this.accessToken = opts.accessToken ?? null;
     this.appUserId = opts.appUserId ?? null;
     this.fetchImpl = opts.fetchImpl ?? ((input, init) => fetch(input, init));
+    this._popSigner = opts.popSigner ?? null;
+  }
+
+  /** 当前注入的 PoP 签名器（只读访问；经 setPopSigner 替换）。 */
+  get popSigner(): PopSigner | null {
+    return this._popSigner;
   }
 
   setToken(token: string | null) {
     this.accessToken = token;
   }
 
+  /** 注入 / 清除 PoP 签名器；清除传 null。 */
+  setPopSigner(signer: PopSigner | null) {
+    this._popSigner = signer;
+  }
+
   private async request<T>(method: string, path: string, body?: unknown): Promise<T> {
+    // 请求级 X-PoP：仅在已持有 accessToken 且注入了 popSigner 时动态生成；
+    // 每次请求使用全新随机 nonce，签名载荷 `${METHOD}|${pathname}|${nonce}`。
+    const popHeaders: Record<string, string> =
+      this.accessToken && this._popSigner
+        ? await createPopHeader(this._popSigner, method, path)
+        : {};
     const res = await this.fetchImpl(`${this.baseUrl}${path}`, {
       method,
       headers: {
         ...(body != null ? { "content-type": "application/json" } : {}),
         ...(this.accessToken ? { authorization: `Bearer ${this.accessToken}` } : {}),
+        ...popHeaders,
       },
       body: body != null ? JSON.stringify(body) : undefined,
     });
@@ -533,31 +558,42 @@ export class IbdApiClient {
   }
 
   /** 短时解析会话（单次上传） */
-  parseSession(): Promise<{ accessToken: string; expiresAt?: string }> {
-    return this.request("POST", "/api/v1/auth/parse-session", {
-      appUserId: this.appUserId,
-    });
+  parseSession(pop?: PopSessionProof): Promise<SessionResponse> {
+    return this.request("POST", "/api/v1/auth/parse-session", this.sessionBody(pop));
   }
 
   /** 短时同步会话 */
-  syncSession(): Promise<{ accessToken: string; expiresAt?: string }> {
-    return this.request("POST", "/api/v1/auth/sync-session", {
-      appUserId: this.appUserId,
-    });
+  syncSession(pop?: PopSessionProof): Promise<SessionResponse> {
+    return this.request("POST", "/api/v1/auth/sync-session", this.sessionBody(pop));
   }
 
   /** 短时推送会话 */
-  pushSession(): Promise<{ accessToken: string; expiresAt?: string }> {
-    return this.request("POST", "/api/v1/auth/push-session", {
-      appUserId: this.appUserId,
-    });
+  pushSession(pop?: PopSessionProof): Promise<SessionResponse> {
+    return this.request("POST", "/api/v1/auth/push-session", this.sessionBody(pop));
   }
 
   /** 短时 Skill 社区会话（匿名发布/评分） */
-  communitySession(): Promise<{ accessToken: string; expiresAt?: string }> {
-    return this.request("POST", "/api/v1/auth/community-session", {
+  communitySession(pop?: PopSessionProof): Promise<SessionResponse> {
+    return this.request("POST", "/api/v1/auth/community-session", this.sessionBody(pop));
+  }
+
+  /** 组装换会话 body：始终带 appUserId；仅当传入 pop 时并入三元组（不传时与旧行为一致）。 */
+  private sessionBody(pop?: PopSessionProof): {
+    appUserId: string | null;
+    devicePubKey?: string;
+    popNonce?: string;
+    popSignature?: string;
+  } {
+    return {
       appUserId: this.appUserId,
-    });
+      ...(pop
+        ? {
+            devicePubKey: pop.devicePubKey,
+            popNonce: pop.popNonce,
+            popSignature: pop.popSignature,
+          }
+        : {}),
+    };
   }
 
   /** T6.1 社区：发布 Skill（服务端脱敏） */
@@ -760,7 +796,10 @@ export class IbdApiClient {
     return this.request("POST", `/api/v1/medications/${id}/resume`, {});
   }
 
-  stopMedication(id: string, body: { reason?: string; endDate?: string } = {}): Promise<MedicationDto> {
+  stopMedication(
+    id: string,
+    body: { reason?: string; endDate?: string } = {},
+  ): Promise<MedicationDto> {
     return this.request("POST", `/api/v1/medications/${id}/stop`, body);
   }
 
@@ -853,7 +892,10 @@ export class IbdApiClient {
     return this.request("POST", "/api/v1/nutrition-records", input);
   }
 
-  updateNutritionRecord(id: string, input: Partial<NutritionRecordDto>): Promise<NutritionRecordDto> {
+  updateNutritionRecord(
+    id: string,
+    input: Partial<NutritionRecordDto>,
+  ): Promise<NutritionRecordDto> {
     return this.request("PATCH", `/api/v1/nutrition-records/${id}`, input);
   }
 
@@ -917,12 +959,19 @@ export class IbdApiClient {
   }
 
   /** 生成授权码（32 位 hex + 二维码 payload）；同 doctor 10 次/分钟限流 */
-  createDoctorGrantCode(input: { scope: string[]; ttlHours?: number }): Promise<DoctorGrantCodeDto> {
+  createDoctorGrantCode(input: {
+    scope: string[];
+    ttlHours?: number;
+  }): Promise<DoctorGrantCodeDto> {
     return this.request("POST", "/api/v1/doctor-grants/code", input);
   }
 
   /** 患者确认授权码（绑定 patient + 可选 DEK 再包裹） */
-  confirmDoctorGrant(input: { code: string; wrappedDek?: string; scope?: string[] }): Promise<DoctorGrantDto> {
+  confirmDoctorGrant(input: {
+    code: string;
+    wrappedDek?: string;
+    scope?: string[];
+  }): Promise<DoctorGrantDto> {
     return this.request("POST", "/api/v1/doctor-grants/confirm", input);
   }
 
@@ -937,7 +986,10 @@ export class IbdApiClient {
   }
 
   /** 医生：给授权患者写随访建议（服务端写入 action=note 审计） */
-  addDoctorNote(grantId: string, input: { content: string; anchorDate?: string }): Promise<DoctorNoteDto> {
+  addDoctorNote(
+    grantId: string,
+    input: { content: string; anchorDate?: string },
+  ): Promise<DoctorNoteDto> {
     return this.request("POST", `/api/v1/doctor-data/grants/${grantId}/notes`, input);
   }
 

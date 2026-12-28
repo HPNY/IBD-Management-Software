@@ -98,10 +98,12 @@ class IbdApiClient {
     bool auth = true,
     bool isJsonBody = true,
   }) async {
-    Future<http.Response> once() {
+    Future<http.Response> once() async {
       final h = {
         if (isJsonBody && body != null) 'content-type': 'application/json',
-        if (auth) ...session.authHeaders(),
+        // S5-1g：带 accessToken 的受保护请求统一附带 X-PoP（每个请求尝试新 nonce，
+        // 签名 `METHOD|uri.path|nonce`，pathname 不含 query/hash）；auth=false 时不带。
+        if (auth) ...await session.authHeadersFor(method, uri.path),
         ...?headers,
       };
       final encoded =
@@ -115,6 +117,8 @@ class IbdApiClient {
           return _client.put(uri, headers: h, body: encoded);
         case 'PATCH':
           return _client.patch(uri, headers: h, body: encoded);
+        case 'DELETE':
+          return _client.delete(uri, headers: h, body: encoded);
         default:
           throw ArgumentError('unsupported $method');
       }
@@ -122,6 +126,7 @@ class IbdApiClient {
 
     var res = await once();
     if (res.statusCode == 401 && auth) {
+      // 刷新成功后重签：once() 会为新 token 重新生成 X-PoP nonce/签名。
       final ok = await session.tryRefresh();
       if (ok) res = await once();
     }

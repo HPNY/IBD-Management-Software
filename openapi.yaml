@@ -66,3 +66,154 @@ paths:
       responses:
         "202":
           description: Accepted
+  # ---- S5-1e：短会话签发（PoP 三元组可选；REQUIRE_POP 默认 false）----
+  # 三元组：devicePubKey/popNonce/popSignature 全缺 = 未携带 PoP；只出现 1–2 个 = 畸形证明（恒 401）；
+  # 三个齐全时验签，通过后 JWT 内嵌 popKeyHash，后续受保护请求须带 X-PoP 头。
+  /api/v1/auth/parse-session:
+    post:
+      tags: [auth]
+      summary: 签发 parse_session 短会话（本地优先，无登录墙）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SessionMintRequest'
+      responses:
+        "200":
+          description: 已签发短会话
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionIssueResponse'
+        "400":
+          description: appUserId 缺失或过短
+        "401":
+          description: 需要或校验失败的设备持有证明（REQUIRE_POP / 三元组畸形 / 验签失败 / nonce 重放）
+        "409":
+          description: 该 appUserId 已登记另一把公钥（需从旧设备换绑）
+  /api/v1/auth/sync-session:
+    post:
+      tags: [auth]
+      summary: 签发 sync_ciphertext 短会话（密文同步）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SessionMintRequest'
+      responses:
+        "200":
+          description: 已签发短会话
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionIssueResponse'
+        "400":
+          description: appUserId 缺失或过短
+        "401":
+          description: 需要或校验失败的设备持有证明（REQUIRE_POP / 三元组畸形 / 验签失败 / nonce 重放）
+        "409":
+          description: 该 appUserId 已登记另一把公钥（需从旧设备换绑）
+  /api/v1/auth/push-session:
+    post:
+      tags: [auth]
+      summary: 签发 push_register 短会话（推送设备注册）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SessionMintRequest'
+      responses:
+        "200":
+          description: 已签发短会话
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionIssueResponse'
+        "400":
+          description: appUserId 缺失或过短
+        "401":
+          description: 需要或校验失败的设备持有证明（REQUIRE_POP / 三元组畸形 / 验签失败 / nonce 重放）
+        "409":
+          description: 该 appUserId 已登记另一把公钥（需从旧设备换绑）
+  /api/v1/auth/community-session:
+    post:
+      tags: [auth]
+      summary: 签发 community 短会话（Skill 社区，无登录墙）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SessionMintRequest'
+      responses:
+        "200":
+          description: 已签发短会话
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionIssueResponse'
+        "400":
+          description: appUserId 缺失或过短
+        "401":
+          description: 需要或校验失败的设备持有证明（REQUIRE_POP / 三元组畸形 / 验签失败 / nonce 重放）
+        "409":
+          description: 该 appUserId 已登记另一把公钥（需从旧设备换绑）
+components:
+  schemas:
+    SessionMintRequest:
+      type: object
+      description: >-
+        H3 设备持有证明（PoP）三元组：devicePubKey/popNonce/popSignature 全有或全无。
+        全缺表示未携带 PoP（默认 REQUIRE_POP=false 时照常签发，不含 popKeyHash）；
+        只出现 1–2 个字段为畸形证明，任何模式下均 401。
+      required: [appUserId]
+      properties:
+        appUserId:
+          type: string
+          minLength: 8
+          description: 客户端本地生成的匿名用户标识
+        deviceId:
+          type: string
+          description: 设备标识（可选）
+        devicePubKey:
+          type: string
+          description: >-
+            Ed25519 公钥，standard base64。首选裸 32 字节；兼容 44 字节 DER SPKI，
+            服务端归一化后计算指纹（sha256 前 16 字节 hex，写入 JWT 的 popKeyHash）。
+        popNonce:
+          type: string
+          pattern: "^[A-Za-z0-9_-]{8,128}$"
+          description: >-
+            客户端 nonce（8–128 字符，仅 [A-Za-z0-9_-]），一次性：同一 appUserId 下已消费的
+            nonce 在 TTL 内重放返回 401。签名原文为 UTF-8 字符串 `${appUserId}|${popNonce}`。
+        popSignature:
+          type: string
+          description: >-
+            对 UTF-8 字符串 `${appUserId}|${popNonce}` 的 Ed25519 签名，standard base64（64 字节）。
+    SessionIssueResponse:
+      type: object
+      required: [accessToken, expiresIn, tokenType, scope, appUserId, nonce]
+      properties:
+        accessToken:
+          type: string
+          description: JWT 访问令牌；通过 PoP 三元组签发时内嵌 popKeyHash（公钥指纹）
+        expiresIn:
+          type: string
+          example: 30m
+          description: 有效期（parse_session 30m；sync_ciphertext / push_register 15m；community 30m）
+        tokenType:
+          type: string
+          enum: [Bearer]
+        scope:
+          type: string
+          enum: [parse_session, sync_ciphertext, push_register, community]
+        appUserId:
+          type: string
+        nonce:
+          type: string
+          description: >-
+            服务端新生成的 16 字节 base64url nonce（22 字符）。客户端保存后可在下一次会话
+            请求中作为 popNonce 使用一次（仅一次），用后即弃。

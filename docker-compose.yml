@@ -78,6 +78,15 @@ services:
       PARSE_SOURCE_SWEEP_ENABLED: ${PARSE_SOURCE_SWEEP_ENABLED:-true}
       PARSE_SOURCE_SWEEP_INTERVAL_MS: ${PARSE_SOURCE_SWEEP_INTERVAL_MS:-3600000}
       PARSE_SOURCE_RETENTION_HOURS: ${PARSE_SOURCE_RETENTION_HOURS:-24}
+      # S5-1 PoP（设备持有证明）：以下开关默认关闭，不改变既有兼容行为。
+      # - REQUIRE_POP 默认保持 false（不要在 S5-1 阶段改为 true；须先完成三端自测与观察期）。
+      # - REQUIRE_POP_AUDIT=true 仅观察、不拒绝：缺三元组仍签发，只累计 would-reject 计数并输出
+      #   JSON 结构化日志（event=REQUIRE_POP_AUDIT），不代表已灰度/已合规。
+      # - POP_REPLAY_STORE 默认 memory（单实例进程内）；多实例部署必须设为 redis（复用 REDIS_URL，
+      #   以 SET NX PX 原子消费会话/请求 nonce；Redis 不可用时 fail-closed 拒绝请求）。
+      REQUIRE_POP: ${REQUIRE_POP:-false}
+      REQUIRE_POP_AUDIT: ${REQUIRE_POP_AUDIT:-false}
+      POP_REPLAY_STORE: ${POP_REPLAY_STORE:-memory}
     ports:
       - "3000:3000"
     volumes:

@@ -6,6 +6,11 @@
   "main": "src/index.ts",
   "scripts": {
     "gen": "echo \"openapi-typescript ../openapi.yaml -o src/schema.d.ts\"",
-    "typecheck": "node ../../scripts/tsc-noemit.mjs"
+    "typecheck": "node ../../scripts/tsc-noemit.mjs",
+    "test:pop": "node ../../services/api/node_modules/ts-node/dist/bin.js --transpile-only scripts/pop-smoke.ts"
+  },
+  "dependencies": {
+    "@noble/ed25519": "3.3.0",
+    "@noble/hashes": "2.5.1"
   }
 }

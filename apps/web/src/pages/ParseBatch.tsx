@@ -1,7 +1,13 @@
 import { useRef, useState } from "react";
-import { createClient, type IbdApiClient, type LabItemDto } from "@ibd/api-client";
+import {
+  createClient,
+  createSessionProof,
+  type IbdApiClient,
+  type LabItemDto,
+} from "@ibd/api-client";
 import { toLabItems } from "../lib/parse-items";
 import { appendLab } from "../lib/lab-local";
+import { getWebPopSigner } from "../lib/web-pop";
 
 interface FileTask {
   file: File;
@@ -29,6 +35,30 @@ function localLabId(): string {
   }
 }
 
+/** S5-1b：建立带 PoP signer 的解析会话 client（导出仅为让自测直接验证真实接入路径）。 */
+export async function makeParseBatchClient(): Promise<IbdApiClient> {
+  const uid =
+    localStorage.getItem("ibd_web_uid") ??
+    (() => {
+      const u = `web-${randomHex()}`;
+      localStorage.setItem("ibd_web_uid", u);
+      return u;
+    })();
+  const api = createClient({
+    baseUrl: import.meta.env.VITE_IBD_API_BASE ?? "",
+    appUserId: uid,
+  });
+  // S5-1b：按该 uid 单独取/生成 PoP 密钥；会话三元组用新随机 nonce，
+  // client 注入同一 signer 后，带 token 的请求由 api-client 自动加 X-PoP。
+  // getWebPopSigner 持久化失败时 fail-closed：此处直接抛出，不设置 signer、不调用 parseSession。
+  const signer = await getWebPopSigner(uid);
+  api.setPopSigner(signer);
+  const pop = await createSessionProof(signer, uid);
+  const session = await api.parseSession(pop);
+  api.setToken(session.accessToken);
+  return api;
+}
+
 export default function ParseBatch() {
   const [tasks, setTasks] = useState<FileTask[]>([]);
   const [hospital, setHospital] = useState("");
@@ -52,30 +82,13 @@ export default function ParseBatch() {
     setTasks((prev) => [...prev, ...next]);
   };
 
-  const makeClient = async (): Promise<IbdApiClient> => {
-    const uid =
-      localStorage.getItem("ibd_web_uid") ??
-      (() => {
-        const u = `web-${randomHex()}`;
-        localStorage.setItem("ibd_web_uid", u);
-        return u;
-      })();
-    const api = createClient({
-      baseUrl: import.meta.env.VITE_IBD_API_BASE ?? "",
-      appUserId: uid,
-    });
-    const session = await api.parseSession();
-    api.setToken(session.accessToken);
-    return api;
-  };
-
   const runBatch = async () => {
     setBusy(true);
     setMsg(null);
     let savedCount = 0;
     let api: IbdApiClient;
     try {
-      api = await makeClient();
+      api = await makeParseBatchClient();
     } catch (e) {
       setMsg(`解析会话失败（需先启动 API）：${e}`);
       setBusy(false);
@@ -123,7 +136,10 @@ export default function ParseBatch() {
           });
           // 决策 #4：服务端未返回 id 时本地兜底，并留 warn 证据
           if (!res.labResultId) {
-            console.warn("[IBDers] confirmParse 未返回 labResultId，使用本地兜底 id 写本机趋势", job.id);
+            console.warn(
+              "[IBDers] confirmParse 未返回 labResultId，使用本地兜底 id 写本机趋势",
+              job.id,
+            );
           }
           const labResultId = res.labResultId ?? localLabId();
           // P0-2：解析成功后写回本机，趋势图才有数据（云端写回是既有行为，不新增上传）
@@ -178,11 +194,7 @@ export default function ParseBatch() {
           </label>
           <label>
             检验日期{" "}
-            <input
-              type="date"
-              value={labDate}
-              onChange={(e) => setLabDate(e.target.value)}
-            />
+            <input type="date" value={labDate} onChange={(e) => setLabDate(e.target.value)} />
           </label>
           <label>
             报告类型{" "}

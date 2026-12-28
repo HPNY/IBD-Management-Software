@@ -17,4 +17,6 @@ export interface JwtUser {
   /** 医生端（M1） */
   role?: string;
   doctorId?: string;
+  /** S5-1g：通过 PoP 三元组签发的短会话 JWT 内嵌的公钥指纹（sha256 前 16 字节 hex）。 */
+  popKeyHash?: string;
 }

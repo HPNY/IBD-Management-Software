@@ -6,11 +6,13 @@
   "scripts": {
     "dev:weapp": "taro build --type weapp --watch",
     "build:weapp": "taro build --type weapp",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:pop": "node scripts/pop-smoke.cjs"
   },
   "dependencies": {
     "@ibd/api-client": "workspace:*",
     "@ibd/domain-types": "workspace:*",
+    "@noble/ed25519": "3.3.0",
     "@tarojs/components": "3.6.34",
     "@tarojs/plugin-framework-react": "3.6.34",
     "@tarojs/plugin-platform-weapp": "3.6.34",

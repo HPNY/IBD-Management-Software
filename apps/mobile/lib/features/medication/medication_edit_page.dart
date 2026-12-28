@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../core/db/repositories.dart';
+import '../../core/notify/local_notify.dart';
+import '../../core/notify/reminder_prefs.dart';
 import '../../core/notify/reminder_scheduler.dart';
 import '../../core/ui/theme.dart';
 
@@ -42,8 +44,10 @@ class _MedicationEditPageState extends State<MedicationEditPage> {
 
   String _form = '片剂';
   String _freq = '每日一次';
+
   /// 已选时间点 key
   final Set<String> _slots = {'morning'};
+
   /// 自定义钟点（可覆盖默认）
   final Map<String, TimeOfDay> _times = {
     'morning': const TimeOfDay(hour: 8, minute: 0),
@@ -206,9 +210,7 @@ class _MedicationEditPageState extends State<MedicationEditPage> {
       _error = null;
     });
     try {
-      final route = _form == '注射'
-          ? 'sc'
-          : (_form == '外用' ? 'oral' : 'oral');
+      final route = _form == '注射' ? 'sc' : (_form == '外用' ? 'oral' : 'oral');
       if (_isEdit) {
         await _repo.stop(widget.initial!['id'] as String, reason: '编辑');
       }
@@ -222,14 +224,61 @@ class _MedicationEditPageState extends State<MedicationEditPage> {
         'status': 'active',
         'reason': _noteCtrl.text.trim().isEmpty ? null : _noteCtrl.text.trim(),
       });
+      // G1-MVP-5：仅「添加新药」时询问是否开启用药提醒；存量/编辑不改偏好默认。
+      var permissionDenied = false;
+      if (!_isEdit) {
+        final agreed = await _askReminderConsent();
+        if (!mounted) return;
+        if (agreed) {
+          final enabled = await ReminderPrefs.enableMedicationAfterConsent(
+            () => LocalNotifyService.instance.requestNotificationPermission(),
+          );
+          permissionDenied = !enabled;
+        }
+      }
       // T6：用药变更后重排提醒（用药/注射/复查）
       await ReminderScheduler.syncAll();
-      if (mounted) Navigator.of(context).pop(true);
+      if (!mounted) return;
+      if (permissionDenied) {
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          const SnackBar(
+            content: Text('系统通知权限未开启，用药提醒暂未启用；可稍后在「提醒设置」中开启'),
+          ),
+        );
+      }
+      Navigator.of(context).pop(true);
     } catch (e) {
       if (mounted) setState(() => _error = e.toString());
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  /// 添加新药成功后的提醒同意请求：默认不替用户勾选，明确同意才启用。
+  Future<bool> _askReminderConsent() async {
+    final agreed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        key: const Key('med_reminder_consent_dialog'),
+        title: const Text('开启用药提醒？'),
+        content: const Text(
+          '同意后，将按你设置的服药时间在本机提醒（通知只显示通用文案，不含药名和剂量）。仅保存在本机，可随时在「提醒设置」关闭。',
+        ),
+        actions: [
+          TextButton(
+            key: const Key('med_reminder_decline'),
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('暂不开启'),
+          ),
+          FilledButton(
+            key: const Key('med_reminder_agree'),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('同意并开启'),
+          ),
+        ],
+      ),
+    );
+    return agreed ?? false;
   }
 
   @override
@@ -304,7 +353,8 @@ class _MedicationEditPageState extends State<MedicationEditPage> {
                 const SizedBox(height: 4),
                 Text(
                   '选定频次后，下方时间点数量会与之对应；可点时间改钟点。',
-                  style: TextStyle(fontSize: 12, color: context.ibd.textSecondary),
+                  style:
+                      TextStyle(fontSize: 12, color: context.ibd.textSecondary),
                 ),
                 const SizedBox(height: 8),
                 Wrap(

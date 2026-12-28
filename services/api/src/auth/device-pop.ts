@@ -81,11 +81,7 @@ function isValidPublicKey(publicKeyB64: string): boolean {
  * 验证 Ed25519 签名：data 为被签名字节，signature 为 base64 签名，publicKeyB64 为 base64 公钥。
  * 任一格式非法或验签失败均返回 false（不抛错，避免信息泄露）。
  */
-export function verifyEd25519(
-  publicKeyB64: string,
-  data: string,
-  signatureB64: string,
-): boolean {
+export function verifyEd25519(publicKeyB64: string, data: string, signatureB64: string): boolean {
   try {
     if (!isValidPublicKey(publicKeyB64)) return false;
     const raw = normalizeEd25519PublicKey(publicKeyB64);
@@ -111,12 +107,18 @@ export function sessionSignPayload(appUserId: string, nonce: string): string {
 }
 
 /** 请求级 X-PoP 被签名字节：`${method}|${path}|${nonce}`。 */
-export function requestSignPayload(
-  method: string,
-  path: string,
-  nonce: string,
-): string {
+export function requestSignPayload(method: string, path: string, nonce: string): string {
   return `${method.toUpperCase()}|${path}|${nonce}`;
+}
+
+/**
+ * 客户端 nonce 格式（S5-1 契约）：8–128 字符，仅 [A-Za-z0-9_-]。
+ * 会话三元组 popNonce 与请求级 X-PoP nonce 共用该格式；响应里的 nonce 为 16 字节 base64url（22 字符）。
+ */
+export const POP_NONCE_PATTERN = /^[A-Za-z0-9_-]{8,128}$/;
+
+export function isValidPopNonce(nonce: unknown): nonce is string {
+  return typeof nonce === "string" && POP_NONCE_PATTERN.test(nonce);
 }
 
 /** 生成一次性 nonce（防重放）。 */
