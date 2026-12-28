@@ -559,3 +559,34 @@
 - **DF-18（P3）残留拉丁词 18 处**——口径澄清，无待修内容，仅留档复核。
 
 **审计工具最终状态**：`python gutfriendly-recipes/audit_bundle.py` → **11 项硬性检查全部 PASS，exit 0（可发版）**。
+
+### P14 补充（三）· 六项口径裁定与提交拆分（2026-12-28）
+
+用户裁定（见契约 §10.5）：① 无贝类保留 5 道、验收口径改「≥3 且含点名的 3 道」；② 无乳制品=allergen / 无乳糖=preference；③ **重写 53 条白话说明**（更审慎措辞）；④ **残留拉丁词翻译为中文**；⑤ content_mode 保持 full 并加构建开关；⑥ 不补标、带角标发布。
+
+落地结果：
+
+| 项 | 结果 |
+|---|---|
+| 白话说明 | 53 条全部重写：统一「内容方标注为…」句式，排除类一律「不等于适合所有情况 + 请自行核对配料表」 |
+| 残留拉丁词 | `ZH_TERM_MAP` 音译人名 + 食材释义；品牌/机构/缩写白名单逐条登记理由。**残留 81 → 0**（`M27-未译英文清单.csv` 仅剩表头） |
+| content_mode | `build_bundle.py --content-mode {full,excerpt}`，默认 full |
+| 列表展示密度 | **不再硬约束「一屏 8–12 条」**，改为按宽度 + 字号自适应（compact/normal/wide 三档） |
+| 分类浏览页 | 补上需求 11.1 第 2 个必产出页面 + 列表入口（此前完全缺失） |
+| 关于页来源分布 | 补上需求 6.2 的来源/提供方分布（实测 430/87/10/8 与 527/8 与需求一致） |
+
+提交拆分（`git log`，未 push）：
+
+| 提交 | 内容 | 文件数 |
+|---|---|---|
+| `753fdd7` | feat(recipe): M-27 食谱字典库 | 165 |
+| `d063038` | feat(auth): S5 PoP 设备持有证明 | 39 |
+| `c061d7c` | feat(engagement): G1 留存机制 | 12 |
+| `40cc25f` | fix(i18n): 文案边界与免责声明收口 | 8 |
+| `c050d97` | chore: B9/B11 收尾与文档同步 | 9 |
+
+> M-27 提交内**不含**任何 G1/POP 文件（已核验）。`main.dart` / `dashboard_tab.dart` / `session-worklist.md` 三个接线文件同时承载 M-27 与既有改动（同 hunk 无法拆），已在提交信息里注明。
+
+> `gutfriendly-recipes/` 的派生数据（`output/` 19.6 MB、`raw/` 9.6 MB、`zh/trans|batches`）已加入 `.gitignore`，提交体积从 12.15 MiB 降到约 0.9 MiB；脚本保留入库，再生成方式见 `gutfriendly-recipes/README.md`。
+
+最终门禁：`flutter test` **+1178 All tests passed**；`flutter analyze` 新增文件 0 issue；两个审计脚本 exit 0。

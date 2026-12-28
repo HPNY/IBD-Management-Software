@@ -1,6 +1,7 @@
 # IBDers 整改收尾任务树
 
-> 版本：v1.0（2026-12-22）｜Timeline 树 ID：`tree-e8dde37e972ae816`｜来源：《IBDers 整改任务总册》§5–§6 与上一轮交付说明
+> 版本：v1.1（2026-12-23 追加 m03218 七条裁定执行终态）｜原基线 Timeline 树：`tree-e8dde37e972ae816`；本轮执行树：`tree-714f30e03415a91f`｜来源：《IBDers 整改任务总册》§5–§6、[m03218 执行记录](IBDers-remediation/m03218-七条裁定执行记录.md)
+> 状态图例：blocked=阻塞；paused=搁置；进行中=已开始未收口。下方原表格保留基线描述，最新裁定/证据见 §裁定执行状态。
 > 范围：**只覆盖尚未完成的事项**。已完成的 8 批（B1–B8，33 条问题、25 条完整覆盖）见 `tree-512aef920ee6f8df` 与 [IBDERS-整改任务总册.md](IBDERS-整改任务总册.md)。
 
 ## 0. 树形总览
@@ -89,10 +90,10 @@ root  IBDers 整改收尾：提交、验证与遗留收口
 
 | ID | 任务 | 优先级 | 前置 | 验收 / 证据 |
 |---|---|---|---|---|
-| S2-1 | T2：docker compose config/up 跑通 | P1 | 需 docker 环境 | 本机无 docker（docker --version 不存在）。在有 docker 的环境执行 docker compose config + up。前置：具备 docker 的机器。验收：config 无错、全服务 healthy。 |
-| S2-2 | T1：解析原件 24h 自动清理时序（B4 A11） | P1 | S2-1 | docker compose 起全栈，把 PARSE_SOURCE_RETENTION_HOURS 压到秒级观察，或真实等待 24h。验收：done/failed 后原件按策略删除、retainSource=true 保留、queued/running 不动。前置：S2-1。 |
-| S2-3 | T4：Web 真实 PDF → 解析 → 趋势出现该点（B6 A7） | P1 | S2-1 | 起 API + parse-worker，上传一份真实报告，刷新 / 看趋势是否出现新数据点。前置：S2-1。验收：趋势页出现该点；无数据时给出可见原因。 |
-| S2-4 | T3：医生端扫码闭环（B7 A11） | P1 | S2-1 | 同时起 services/api + doctor-web + 患者端，医生扫真二维码 → 授权 → 看结构化详情 → 审计可见。前置：S2-1。验收：三端联调通过；无审计数据时显示占位而非伪造。 |
+| S2-1 | T2：docker compose config/up 跑通 | P1 | 需 docker 环境 | **blocked（用户自装自跑）**：用户自行安装 Docker Desktop + WSL2 并执行；agent 只备 [S2-自装自跑Runbook.md](IBDers-remediation/S2-自装自跑Runbook.md)，未代跑、未记通过。 |
+| S2-2 | T1：解析原件 24h 自动清理时序（B4 A11） | P1 | S2-1 | **blocked（用户自装自跑）**：用户起全栈后按 Runbook 用 `PARSE_SOURCE_RETENTION_HOURS` 压时限观察；未执行、未记通过。 |
+| S2-3 | T4：Web 真实 PDF → 解析 → 趋势出现该点（B6 A7） | P1 | S2-1 | **blocked（用户自装自跑）**：用户起 API + parse-worker 后按 Runbook 上传真实报告并核趋势；本轮未执行该端到端验收。 |
+| S2-4 | T3：医生端扫码闭环（B7 A11） | P1 | S2-1 | **blocked（用户自装自跑）**：用户按 Runbook 起栈验收；已知 App 无扫码依赖，现阶段只能证明手工输入 32 位 code 的授权路径，不得写成扫码通过。 |
 | S2-5 | T5：移动端 UI 走查——打卡/检验（B2 A11–A14） | P2 | AVD ibd_api34（无硬依赖） | 用 AVD ibd_api34 + adb uiautomator dump（B1 已验证可行）。覆盖：打卡错误态重试、非法日期拦截、检验值编辑（含清除单位）、补录 9 分区。验收：每项有截图或 dump 证据。 |
 | S2-6 | T6：移动端 UI 走查——记录六页（B3 A8–A11） | P2 | AVD ibd_api34（无硬依赖） | 六页同构视觉、撤销交互（5 秒）、长按/菜单、搜索无匹配守卫。验收：逐页有证据。 |
 | S2-7 | T7：移动端 UI 走查——大字体/错误态/中英（B8 A6–A9） | P2 | AVD ibd_api34（无硬依赖） | 步骤见 B8.md §5.8 :431。覆盖：大字体叠加系统字号（最大 2×）、错误态注入、中英切换。验收：有证据。 |
@@ -107,7 +108,7 @@ root  IBDers 整改收尾：提交、验证与遗留收口
 | S3-2 | U2：视觉 token 收口与深色模式修复 | P2 | S1-1 | annual_report_page.dart 7 处 Colors.(grey\|orange)（:161,167,237,259,276,299,312）→ context.ibd；medication_page.dart 自写 _SectionHeader 5 处（:205,232,268,365,366）统一。验收：grep Colors.(grey\|orange) 0 命中；深色模式抽检正常。 |
 | S3-3 | U3：advisoryHitsIn 接线或删除（P2-J） | P2 | S1-1 | copy_policy.dart:43 生产 0 调用（test 4 处）。二选一：接入越界文案校验，或删除并同步测试。验收：lib 下要么有生产调用、要么无定义；测试全绿。 |
 | S3-4 | U16：echarts 按需裁剪或书面接受现状 | P2 | S1-1 | P1-13 体积断言只卡入口；echarts-*.js 516.47 kB、exceljs-*.js 938.56 kB 仍超 500 kB（各自路由加载，不在首屏）。做 echarts 按需引入，或由产品/工程签字接受并写进口径。验收：check:bundle 通过；结论落文档。 |
-| S3-5 | U17：Web localStorage 跨标签页同步 | P2 | S1-1 | B6-决策 第 8 条明确本批不做。监听 storage 事件同步各页状态。验收：两个标签页改数据后另一页无需刷新可见。 |
+| S3-5 | U17：Web localStorage 跨标签页同步 | P2 | S1-1 | **已完成 A-min**（用户裁定）：仅 `Trends.tsx` 监听 `ibd_web_labs`、`SkillCommunity.tsx` 监听 `ibd_web_skills`，同源跨标签只读重读；不改可编辑页/不写回、不宣称全量热同步。Web typecheck/build 通过；未做真实浏览器多标签动态验收。详见执行记录 §8。 |
 
 ### S4 B10 移动端与服务端收尾（U5、U7–U9、U11–U14、U19）
 
@@ -127,7 +128,7 @@ root  IBDers 整改收尾：提交、验证与遗留收口
 
 | ID | 任务 | 优先级 | 前置 | 验收 / 证据 |
 |---|---|---|---|---|
-| S5-1 | 三端 PoP 自测证据 | P1 | S1-1 | B5 决策要求「除非有三端 PoP 自测证据否则不许改默认」。补齐 App / Web / 小程序（需 @noble/ed25519）三端 PoP 签名与验签自测。验收：三端各有一条自测命令与输出。 |
+| S5-1 | 三端 PoP 自测证据 | P1 | S1-1 | **S5-1a..g 已实现，lead 最终本地复测通过**：api-client 104、Web 130、小程序 146、API e2e 76/76、Flutter 全量 962 通过；真机/微信开发者工具/真实浏览器多标签、真实 Redis 成功路径、强制模式云恢复未验证；`REQUIRE_POP` 默认仍 false，不宣称已就绪/灰度/合规。见执行记录 §3、§6。 |
 | S5-2 | REQUIRE_POP_AUDIT 观察模式灰度 | P2 | S5-1 | 生产先开 REQUIRE_POP_AUDIT=true 观察一段时间，收集不匹配样本。验收：观察期无异常或异常已定位。前置：S5-1。 |
 | S5-3 | REQUIRE_POP 默认改 true | P1 | S5-1、S5-2 | auth.service.ts:217 默认值 false → true；同步 .env.example 与 docker-compose.yml 注释。前置：S5-1、S5-2。验收：默认值 true，冒烟与三端自测通过。 |
 | S5-4 | P1-11 / P1-12 服务端前置依赖确认 | P2 | S2-1 | 确认 GET /doctor-data/audits 与 doctor-data 的 medications/injections 字段在真实环境可用；医生端占位替换为真实数据。验收：有运行态证据。 |
@@ -136,14 +137,15 @@ root  IBDers 整改收尾：提交、验证与遗留收口
 
 | ID | 任务 | 优先级 | 前置 | 验收 / 证据 |
 |---|---|---|---|---|
-| S6-1 | G1：留存机制定义（P0-7） | P1 | 产品决策（无工程前置） | 无 onboarding / 连续打卡 / 回顾，用药提醒默认关。需要先定义「用户为什么每天回来」，以及真推送由谁做。产出：PRD 级方案 + 排期。 |
+| S6-1 | G1：留存机制定义（P0-7） | P1 | 产品决策（无工程前置） | 用户选 **B：低摩擦日频 + 轻量回顾**；移动端已实现极简打卡/本机连续天数/每周回顾/通知动作闭环与新增药物同意后开启，存量提醒默认仍关、无远程 push；lead 全量 Flutter 962 通过，真机通知权限/送达/iOS 动作按钮未验。见执行记录 §2。 |
 | S6-2 | G2：换机与多设备（P1-14） | P1 | 产品决策（B5 §5.4 设计草案） | 产品已裁定「无登录墙」（prd-gap-audit.md:38 C1）；B5 只出设计草案。账号体系需单独立项：换绑状态机、恢复码、切换前置检查清单。 |
 | S6-3 | G3：医生侧闭环 | P1 | 产品决策 | P1-10/11/12 只修了前端表现；「医生怎么被授权、授权码怎么分发、看完怎么回传」是产品流程。验收：端到端流程定义 + 责任边界。 |
 | S6-4 | G4：临床评分（CDAI / HBI / partial Mayo / SCCAI） | P1 | 临床顾问口径 | 需临床顾问定义评分口径与权重；当前活动度只有三灯（activity_service.dart:15 仅 high→red）。验收：评分口径文档 + 实现排期。 |
 | S6-5 | G5：商业模式 | P2 | 商业决策 | 纯商业决策：谁付费、为哪部分付费、免费额度。验收：一页纸结论。 |
 | S6-6 | G6：医疗合规三方签字 | P1 | 法务 / 临床 / 合规签字 | 数据出境、红旗阈值无循证、替代医生风险、最小披露、SaMD 分类；需法务 / 临床 / 合规签字。验收：合规意见书或整改清单。 |
 | S6-7 | G7：三件事路线图 | P1 | 产品路线图 | 10 秒一件事 / 复诊前夜高价值时刻 / 提醒闭环（报告 §6）。是产品路线图，不是缺陷修复。验收：路线图与里程碑。 |
-| S6-8 | U4：DisclaimerFooter 挂载点确认（P2-K） | P2 | 产品确认哪页不该挂 | 实际挂 6 处（ai_rules:230、clinical_pages:1129、drug_review:381、flare:347、food_stool:416、activity_detail:554），kInterpretationPages 只声明 5 个（copy_policy.dart:31）。产品确认哪页不该挂，再改代码。 |
+| S6-8 | U4：DisclaimerFooter 挂载点确认（P2-K） | P2 | 产品确认哪页不该挂 | 用户选 **B：单一事实源收口为 6 页**。`kInterpretationPages` 现为唯一清单 6 项（含 `clinical_pages.dart` 就诊摘要）；测试改为引用常量并新增就诊摘要页脚渲染断言，lead 全量 Flutter 962 通过；时间轴/量表页不在本次清单，另议；声明口径仍待产品/法务会签。 |
+| S6-9 | 简洁模式隐藏 5 个记录入口 | P2 | 产品确认是否预期 | 用户选 **A：维持现状，确认属预期**；不改 `analysis_tab.dart` 13 项隐藏/9 项保留逻辑；仅收窄中英文说明「检验记录 / lab record」并同步精确断言，加入 5 项显式回归预期；最终全量 Flutter 962 通过。见执行记录 §5。 |
 
 ### S7 治理与对外口径
 
@@ -231,6 +233,6 @@ root  IBDers 整改收尾：提交、验证与遗留收口
 ## 6. 边界与说明
 
 - 本树**不重新打开**已完成的 B1–B8；如需回看规格/实施/验收记录，见 [docs/IBDers-remediation/](IBDers-remediation/)。
-- 任务只创建、未派发：所有叶子状态为 `pending`，开始执行时再认领或由 lead 指派 owner。
+- 下方原表及「任务只创建、未派发」的历史说明是基线记录；m03218 七条裁定的最新执行终态见执行记录与本文件已更新的 S2/S3-5/S5-1/S6 行。本轮执行树 completed 的叶子为 U17、G1-B、PoP S5-1a..g、U4-B、S6-9 记录与终验；S2-1..S2-4 保持 blocked「用户自装自跑」，S2-F6 保持 paused。
 - 同一 Timeline 树 ID：`tree-e8dde37e972ae816`；此前两棵树（分析树 `tree-69667856faea7588`、整改树 `tree-512aef920ee6f8df`）保持 done 不动。
 - 验收口径沿用总册三类：自动化 / 静态核对 / 待真机或待 docker；S2 各项以「补到真实环境证据」为关闭条件。

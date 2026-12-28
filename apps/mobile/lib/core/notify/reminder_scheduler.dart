@@ -15,11 +15,19 @@ class ReminderScheduler {
     final medHour = await ReminderPrefs.loadMedicationHour();
     final followups = await ReminderPrefs.loadFollowups();
     final injections = await InjectionRepository().listPending(withinDays: 120);
-    final medications = medEnabled
-        ? (await MedicationRepository().listCurrent())
-            .map((e) => Map<String, dynamic>.from(e as Map))
-            .toList()
-        : const <Map<String, dynamic>>[];
+    final activeMedications = (await MedicationRepository().listCurrent())
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList();
+    final medications =
+        medEnabled ? activeMedications : const <Map<String, dynamic>>[];
+    // G1-MVP-4：完成/停药后的旧延后提醒不再补响，只保留仍有效的目标。
+    await ReminderPrefs.pruneSnoozes(
+      injectionIds: injections.map((e) => '${e['id'] ?? ''}').toSet(),
+      medicationIds: medEnabled
+          ? activeMedications.map((e) => '${e['id'] ?? ''}').toSet()
+          : const <String>{},
+      followupIds: followups.map((e) => '${e['id'] ?? ''}').toSet(),
+    );
     await LocalNotifyService.instance.rescheduleAll(
       injections: injections,
       injectionLeads: leads,

@@ -232,6 +232,8 @@ class _InjectionPageState extends State<InjectionPage> {
       deviationReason: input.reason,
       deviationNote: input.note,
     );
+    // G1-MVP-4：完成写回后重排后续提醒（旧提醒取消，剩余计划重新排入）。
+    await ReminderScheduler.syncAll();
     await _loadRows();
   }
 

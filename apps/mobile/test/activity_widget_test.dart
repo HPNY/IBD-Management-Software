@@ -124,7 +124,8 @@ void main() {
       ),
     );
     expect(find.textContaining('复查倒计时'), findsOneWidget);
-    expect(find.textContaining('肠镜'), findsOneWidget);
+    // R14-09：今日卡显示复查倒计时；G1-MVP-3 的本周回顾卡同时展示下次复查。
+    expect(find.textContaining('肠镜'), findsWidgets);
 
     // 换 key 强制重建 State，避免复用上一个实例的倒计时文案。
     await pumpWithIdentity(

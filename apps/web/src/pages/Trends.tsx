@@ -1,8 +1,8 @@
-import { lazy, Suspense, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { CORE_LAB_NAMES } from "@ibd/domain-types";
 import type { EChartsCoreOption } from "echarts/core";
-import { readLabs } from "../lib/lab-local";
+import { LAB_STORAGE_KEY, readLabs } from "../lib/lab-local";
 
 // 组件级懒加载：本机无数据时不渲染图表，echarts 也就不会被下载（B6 规格 1.16）
 const TrendChart = lazy(() => import("../components/TrendChart"));
@@ -15,12 +15,22 @@ const RANGES = [
 
 export default function Trends() {
   const [range, setRange] = useState("1y");
-  const [selected, setSelected] = useState<string[]>([
-    "超敏C反应蛋白",
-    "粪便钙卫蛋白",
-  ]);
-  // 本机数据只在挂载时读一次；跨标签页同步不在本批范围（决策 #8）
-  const [{ list: labs, error: err }] = useState(() => readLabs());
+  const [selected, setSelected] = useState<string[]>(["超敏C反应蛋白", "粪便钙卫蛋白"]);
+  // U17 A-min（只读订阅）：挂载时先全量读一次，之后仅在同源其他标签页改写
+  // ibd_web_labs（或 clear）时重读本机数据；本页永不写回存储，也不覆盖
+  // range/selected 等本页视图偏好。可编辑页（/clinical、/skills）不在范围内。
+  const [{ list: labs, error: err }, setLabState] = useState(() => readLabs());
+
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.storageArea !== window.localStorage) return;
+      if (e.key !== LAB_STORAGE_KEY && e.key !== null) return;
+      // 只读 + setState：禁止在 handler 内调用任何 localStorage 写 API，避免跨标签回环。
+      setLabState(readLabs());
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
 
   const filtered = useMemo(() => {
     const r = RANGES.find((x) => x.key === range)!;
@@ -54,17 +64,14 @@ export default function Trends() {
   }, [filtered, selected]);
 
   const toggle = (name: string) => {
-    setSelected((prev) =>
-      prev.includes(name) ? prev.filter((n) => n !== name) : [...prev, name],
-    );
+    setSelected((prev) => (prev.includes(name) ? prev.filter((n) => n !== name) : [...prev, name]));
   };
 
   return (
     <div>
       <h1>趋势分析</h1>
       <p className="hint">
-        多指标叠加 · 时间范围筛选。数据来自本机/导入的检验记录（domain-types
-        核心指标）。
+        多指标叠加 · 时间范围筛选。数据来自本机/导入的检验记录（domain-types 核心指标）。
       </p>
 
       <div className="card">
