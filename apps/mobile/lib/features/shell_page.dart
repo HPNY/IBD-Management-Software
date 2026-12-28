@@ -1,11 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../core/notify/local_notify.dart';
+import '../core/notify/reminder_action_handler.dart';
+import '../core/notify/reminder_intent.dart';
+
 import '../core/i18n/app_locale.dart';
 import '../core/identity/local_identity.dart';
 import 'analysis/analysis_tab.dart';
 import 'home/dashboard_tab.dart';
 import 'injection/injection_page.dart';
+import 'medication/medication_checkin_page.dart';
+import 'settings/followup_page.dart';
 import 'settings/settings_page.dart';
 import 'symptom/symptom_page.dart';
 
@@ -65,6 +71,71 @@ class ShellPage extends StatefulWidget {
 
 class _ShellPageState extends State<ShellPage> {
   int _index = 0;
+  final ReminderActionHandler _reminderHandler = ReminderActionHandler();
+  late final ReminderIntentListener _reminderListener = _onReminderIntent;
+
+  @override
+  void initState() {
+    super.initState();
+    // 等壳层挂到导航树后再接回调，冷启动点击在 attach 时补发。
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        LocalNotifyService.instance.attachIntentListener(_reminderListener);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    LocalNotifyService.instance.detachIntentListener(_reminderListener);
+    super.dispose();
+  }
+
+  /// G1-MVP-4：本地通知点击 → 直达对应页面；动作按钮 → 写回并重排/延后。
+  Future<void> _onReminderIntent(ReminderIntent intent) async {
+    if (!mounted) return;
+    if (intent.action == ReminderAction.open) {
+      _openReminderTarget(intent.kind);
+      return;
+    }
+    try {
+      final result = await _reminderHandler.handle(intent);
+      if (!mounted) return;
+      final fireAt = result.snoozedUntil;
+      final message = switch (result.outcome) {
+        ReminderOutcome.completed => '已完成并记录，后续提醒已更新',
+        ReminderOutcome.snoozed => fireAt == null
+            ? '已设为稍后提醒'
+            : '已设为稍后提醒 · ${fireAt.hour.toString().padLeft(2, '0')}:${fireAt.minute.toString().padLeft(2, '0')} 再次提醒',
+        ReminderOutcome.opened => '',
+      };
+      if (message.isNotEmpty) {
+        final messenger = ScaffoldMessenger.maybeOf(context);
+        messenger?.showSnackBar(SnackBar(content: Text(message)));
+      }
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        const SnackBar(content: Text('提醒操作未完成，请打开对应页面手动处理')),
+      );
+    }
+  }
+
+  void _openReminderTarget(ReminderKind kind) {
+    switch (kind) {
+      case ReminderKind.injection:
+        _goTab(ShellTabs.injection);
+      case ReminderKind.medication:
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(
+              builder: (_) => const MedicationCheckinPage()),
+        );
+      case ReminderKind.followup:
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => const FollowupPage()),
+        );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {

@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'reminder_intent.dart';
+
 /// T4：提醒配置（通用结构，T6 的用药/复查提醒复用本模块）。
 ///
 /// 当前实现注射提醒提前量集合；默认 `{3}` 与既有行为完全兼容
@@ -53,6 +55,24 @@ class ReminderPrefs {
     await sp.setBool(_kMedicationEnabled, enabled);
   }
 
+  /// G1-MVP-5：仅在新用户添加药物并明确同意后调用。
+  ///
+  /// 先请求系统通知权限：获准才把该用户的本机用药提醒开关置为 true；
+  /// 未获准/拒绝保持关闭。不会修改 [_kMedicationEnabled] 的默认值（存量仍关）。
+  static Future<bool> enableMedicationAfterConsent(
+    Future<bool> Function() requestPermission,
+  ) async {
+    bool granted;
+    try {
+      granted = await requestPermission();
+    } catch (_) {
+      granted = false;
+    }
+    if (!granted) return false;
+    await saveMedicationEnabled(true);
+    return true;
+  }
+
   /// 用药提醒时刻（小时 0-23），默认 9 点
   static Future<int> loadMedicationHour() async {
     final sp = await SharedPreferences.getInstance();
@@ -86,13 +106,105 @@ class ReminderPrefs {
 
   static Future<void> saveFollowups(List<Map<String, dynamic>> entries) async {
     final sp = await SharedPreferences.getInstance();
-    await sp.setString(_kFollowups, jsonEncode(entries.where(_validFollowup).toList()));
+    await sp.setString(
+        _kFollowups, jsonEncode(entries.where(_validFollowup).toList()));
   }
 
   static bool _validFollowup(Map<String, dynamic> e) {
     final date = '${e['date'] ?? ''}';
     return e['id'] != null && RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(date);
   }
+
+  // ---- G1-MVP-4：稍后提醒与复查已完成（不改存量默认值）----
+
+  static const _kSnoozes = 'ibd_reminder_snoozes';
+
+  /// 尚未到期的稍后提醒（本机 SharedPreferences，按触发时刻升序）。
+  static Future<List<SnoozedReminder>> loadSnoozes({DateTime? now}) async {
+    final sp = await SharedPreferences.getInstance();
+    final raw = sp.getString(_kSnoozes);
+    if (raw == null || raw.isEmpty) return [];
+    final anchor = now ?? DateTime.now();
+    final out = <SnoozedReminder>[];
+    try {
+      final decoded = jsonDecode(raw) as List;
+      for (final e in decoded.whereType<Map>()) {
+        final entry = SnoozedReminder.fromMap(Map<String, dynamic>.from(e));
+        if (entry != null && entry.fireAt.isAfter(anchor)) out.add(entry);
+      }
+    } catch (_) {
+      return []; // 损坏配置安全回退，不阻断提醒重排
+    }
+    out.sort((a, b) => a.fireAt.compareTo(b.fireAt));
+    return out;
+  }
+
+  static Future<void> saveSnoozes(Iterable<SnoozedReminder> entries) async {
+    final sp = await SharedPreferences.getInstance();
+    await sp.setString(
+      _kSnoozes,
+      jsonEncode(entries.map((e) => e.toMap()).toList()),
+    );
+  }
+
+  /// 记录一次「稍后提醒」：同一提醒记录的旧延后条目被替换为新的触发时刻。
+  static Future<SnoozedReminder> recordSnooze(
+    ReminderIntent intent,
+    DateTime fireAt, {
+    DateTime? now,
+  }) async {
+    final active = await loadSnoozes(now: now);
+    final key = _snoozeKey(intent.kind, intent.targetId, intent.slot);
+    final kept = active
+        .where((e) =>
+            _snoozeKey(e.intent.kind, e.intent.targetId, e.intent.slot) != key)
+        .toList();
+    final entry = SnoozedReminder(
+      intent: ReminderIntent(
+        kind: intent.kind,
+        action: ReminderAction.open,
+        targetId: intent.targetId,
+        slot: intent.slot,
+      ),
+      fireAt: fireAt,
+    );
+    await saveSnoozes([...kept, entry]);
+    return entry;
+  }
+
+  /// 用户完成某条提醒后，清掉它的待发延后通知。
+  static Future<void> removeSnoozedFor(
+      ReminderKind kind, String targetId) async {
+    final active = await loadSnoozes(now: DateTime(1970));
+    final kept = active
+        .where((e) => !(e.intent.kind == kind && e.intent.targetId == targetId))
+        .toList();
+    await saveSnoozes(kept);
+  }
+
+  /// 重排时清理已失效的稍后提醒（目标已完成/停药/复查已删除）。
+  static Future<void> pruneSnoozes({
+    required Set<String> injectionIds,
+    required Set<String> medicationIds,
+    required Set<String> followupIds,
+  }) async {
+    final active = await loadSnoozes(now: DateTime(1970));
+    bool keep(SnoozedReminder e) => switch (e.intent.kind) {
+          ReminderKind.injection => injectionIds.contains(e.intent.targetId),
+          ReminderKind.medication => medicationIds.contains(e.intent.targetId),
+          ReminderKind.followup => followupIds.contains(e.intent.targetId),
+        };
+    await saveSnoozes(active.where(keep).toList());
+  }
+
+  /// 复查/自定义提醒标记「已完成」：从本机计划中移除该条，随后由调度器重排。
+  static Future<void> removeFollowup(String id) async {
+    final rows = await loadFollowups();
+    await saveFollowups(rows.where((e) => '${e['id'] ?? ''}' != id).toList());
+  }
+
+  static String _snoozeKey(ReminderKind kind, String id, String? slot) =>
+      '${kind.code}|$id|${slot ?? ''}';
 }
 
 /// 注射提醒触发时刻计算（纯函数，可单测）。
@@ -121,9 +233,7 @@ List<DateTime> injectionReminderFireTimes(
 /// 展示用：提前量集合 → 人读文案（如 "3 / 1 / 当天"）。
 String formatInjectionLeads(Iterable<int> leads) {
   final sorted = leads.toList()..sort((a, b) => b.compareTo(a));
-  return sorted
-      .map((d) => d == 0 ? '当天' : '提前 $d 天')
-      .join(' / ');
+  return sorted.map((d) => d == 0 ? '当天' : '提前 $d 天').join(' / ');
 }
 
 /// T6：用药每日提醒锚点（纯函数）——下一次 hour:00（今日已过则明日）。
