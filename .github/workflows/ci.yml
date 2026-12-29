@@ -195,6 +195,28 @@ jobs:
         working-directory: services/parse-worker
         run: python -m app.tests.test_lab_data_consistency
 
+  recipe-content:
+    name: Recipe content gates (M-27)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # 只有 make_tracking_xlsx.py --check 需要 openpyxl（读 xlsx）；
+      # audit_bundle.py 只依赖标准库，刻意不引入第三方依赖。
+      - name: Install xlsx reader
+        run: |
+          python -m pip install --upgrade pip
+          pip install openpyxl
+
+      - name: Content pack audit (11 checks, exit 0 = releasable)
+        run: python gutfriendly-recipes/audit_bundle.py
+
+      - name: Tracking xlsx in sync with CSVs
+        run: python gutfriendly-recipes/make_tracking_xlsx.py --check
   flutter-analyze:
     name: Flutter analyze
     runs-on: ubuntu-latest

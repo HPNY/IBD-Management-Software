@@ -36,6 +36,10 @@
     "format:dart:check": "node scripts/check-dart-format-changed.mjs",
     "format:dart:check:all": "node scripts/check-dart-format-changed.mjs --all",
     "secrets:scan": "node scripts/scan-secrets.mjs",
+    "recipe:audit": "python gutfriendly-recipes/audit_bundle.py",
+    "recipe:audit:images": "python gutfriendly-recipes/audit_images.py",
+    "recipe:tracking": "python gutfriendly-recipes/make_tracking_xlsx.py",
+    "recipe:tracking:check": "python gutfriendly-recipes/make_tracking_xlsx.py --check",
     "pr:guard": "node scripts/pr-guard.mjs",
     "pr:guard:smoke": "node scripts/pr-guard-smoke.mjs",
     "quality": "pnpm lint && pnpm typecheck"

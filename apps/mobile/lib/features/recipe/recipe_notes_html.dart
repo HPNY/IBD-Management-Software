@@ -70,16 +70,21 @@ List<InlineSpan> renderRecipeNotesHtml(
     spans.add(const TextSpan(text: '\n'));
   }
 
+  // 评审 S3：原先每轮 `_kTagPattern.firstMatch(raw.substring(index))` 都会复制
+  // 剩余串，整体 O(n·k)。改为一次性 allMatches（惰性、不复制），游标只前进。
+  final tagMatches = _kTagPattern.allMatches(raw).iterator;
   var index = 0;
-  while (index < raw.length) {
-    final match = _kTagPattern.firstMatch(raw.substring(index));
-    if (match == null) {
+  while (true) {
+    if (!tagMatches.moveNext()) {
       // 尾部已无标签：处于 script/style 丢弃区间时不收集。
-      if (dropping == null) buffer.write(raw.substring(index));
+      if (dropping == null && index < raw.length) {
+        buffer.write(raw.substring(index));
+      }
       break;
     }
-    final tagStart = index + match.start;
-    final tagEnd = index + match.end;
+    final match = tagMatches.current;
+    final tagStart = match.start;
+    final tagEnd = match.end;
     // 标签之前的文字：丢弃区间内一律不收集，否则脚本源码会被当成正文。
     if (dropping == null && tagStart > index) {
       buffer.write(raw.substring(index, tagStart));

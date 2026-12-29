@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ibd_mobile/core/recipe/recipe_asset_source.dart';
 import 'package:ibd_mobile/core/recipe/recipe_content_loader.dart';
+import 'package:ibd_mobile/core/recipe/recipe_content_status.dart';
 import 'package:ibd_mobile/core/recipe/recipe_content_repository.dart';
 import 'package:ibd_mobile/core/recipe_query/recipe_query.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -18,6 +19,7 @@ void main() {
 
   late RecipeContentFixture fixture;
   late Database db;
+  late RecipeContentLoader loader;
   late RecipeContentRepository repository;
   late List<dynamic> rawRecipes;
   late Map<String, dynamic> rawLabels;
@@ -33,7 +35,7 @@ void main() {
         as Map<String, dynamic>;
 
     // 先用真实内容包把库填满（加载器本身有独立测试覆盖）。
-    final loader = RecipeContentLoader(
+    loader = RecipeContentLoader(
       database: db,
       source: RecipeAssetSource.directory(fixture.root),
     );
@@ -50,6 +52,19 @@ void main() {
     expect(await repository.isReady(), isTrue);
     expect(await repository.activeBundleVersion(),
         rawLabels['version'] ?? fixture.manifest()['version']);
+  });
+
+  // 评审 S3：原断言拿 manifest 版本与 labels.json 版本比对，而两者同值，
+  // 无法区分「仓储读的是 content_bundle 还是 labels.json」。这里把 manifest
+  // 版本改成唯一值再重导：若仓储读的是 labels.json，就会拿回旧值。
+  test('activeBundleVersion 来自 manifest 的 content_bundle，不是 labels.json', () async {
+    fixture.editManifest((m) => m['version'] = '9999.01.01');
+    final again = await loader.load();
+    expect(again.status, RecipeContentStatus.ready);
+
+    expect(await repository.activeBundleVersion(), '9999.01.01');
+    // labels.json 自身的 version 没变 → 上面的值不可能来自它。
+    expect(rawLabels['version'], isNot('9999.01.01'));
   });
 
   test('检索视图：535 道、顺序与内容包一致，标签与配料逐条对齐', () async {

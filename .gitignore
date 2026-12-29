@@ -48,3 +48,6 @@ gutfriendly-recipes/output/
 gutfriendly-recipes/raw/
 gutfriendly-recipes/zh/trans/
 gutfriendly-recipes/zh/batches/
+# 一次性排查/生成脚本（评审发现：与管线脚本混在一起造成噪音）。
+# 文件保留在磁盘上、历史保留在旧提交里，只是不再入库。
+gutfriendly-recipes/scratch/

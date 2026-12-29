@@ -1,0 +1,78 @@
+# M-27 食谱字典库
+
+装在 App 里的**离线只读食谱字典**：535 个词条（食谱）+ 53 个索引标签，用户按标签翻、按名字搜、点开看做法。
+**不记录任何用户数据**（无收藏、无最近查看、无筛选历史），与病程/打卡/饮食记录零关联。
+
+## 一眼看全
+
+| 你想知道 | 去哪 |
+|---|---|
+| 需求原文与验收标准 | [`M27-食谱字典库需求模块-v3.1.md`](M27-食谱字典库需求模块-v3.1.md) |
+| 11 个功能点与当前状态 | [`M27-功能点清单-v3.0.csv`](M27-功能点清单-v3.0.csv) |
+| 内容包字段契约、校验、口径决策 | [`M27-内容包契约-v1.md`](M27-内容包契约-v1.md)（**单一事实源**） |
+| 表结构 | [`M27-数据字典-v3.0.csv`](M27-数据字典-v3.0.csv) |
+| 已知数据缺陷（19 条） | [`M27-数据缺陷清单-v3.0.csv`](M27-数据缺陷清单-v3.0.csv) |
+| 需求跟踪表（Excel 版） | [`M27-需求跟踪表-v3.1.xlsx`](M27-需求跟踪表-v3.1.xlsx)（由 CSV 生成，勿手改） |
+| 待内容侧补标 | [`M27-补标队列.csv`](M27-补标队列.csv) |
+| 代码评审记录 | [`../code-review-2026-12-M27.md`](../code-review-2026-12-M27.md) |
+
+## 代码在哪
+
+| 层 | 路径 | 说明 |
+|---|---|---|
+| 内容包产物 | `apps/mobile/assets/recipe/*.json` | manifest + recipes + labels + nutrients_zh，2.18 MB |
+| 内容包构建 | `gutfriendly-recipes/build_bundle.py` | 从实采数据生成内容包（幂等） |
+| 标签一致性核对 | `gutfriendly-recipes/recipe_conflicts.py` | M-27.11 的离线词边界核对 |
+| 发版审计 | `gutfriendly-recipes/audit_bundle.py` | 11 项检查，exit 0 才可发版（CI 已接） |
+| 内容层（建表/校验/自愈） | `apps/mobile/lib/core/recipe/` | 9 张内容表、状态机、损坏自愈、图片缓存 |
+| 查询与纯逻辑 | `apps/mobile/lib/core/recipe_query/` | 筛选/搜索/相关食谱/只读模型 |
+| 页面 | `apps/mobile/lib/features/recipe/` | 列表、分类浏览、详情、筛选面板、关于页、打印卡 |
+| 入口 | 首页「快捷入口」→ 食谱字典 | 不新增底部 Tab（需求 C-05） |
+
+## 数据流
+
+```
+gutfriendly-recipes/output/  (实采 + 机翻，gitignored)
+        │ build_bundle.py
+        ▼
+apps/mobile/assets/recipe/   (内容包，入库，2.18 MB)
+        │ RecipeContentLoader：校验 SHA-256 / 条数 / min_app_version
+        ▼
+本地库 9 张内容表           (v33 迁移，幂等)
+        │ RecipeContentRepository（只读）
+        ▼
+RecipeQueryDoc / RecipeDetail / RecipeLabelBook / RecipeNutrientBook
+        │ 纯函数：applyRecipeFilter / searchRecipes / relatedRecipes
+        ▼
+features/recipe/ 页面
+```
+
+## 常用命令
+
+```bash
+# 重新构建内容包（幂等；重复执行字节一致）
+python gutfriendly-recipes/build_bundle.py
+
+# 发版前审计（11 项检查，exit 0 = 可发版）
+python gutfriendly-recipes/audit_bundle.py
+
+# 需求跟踪表与 CSV 是否同步
+python gutfriendly-recipes/make_tracking_xlsx.py --check
+
+# 只跑本模块测试
+cd apps/mobile && flutter test test/recipe_
+```
+
+也可用 npm scripts：`pnpm recipe:audit`、`pnpm recipe:tracking:check`。
+
+## 边界与已知限制
+
+- **不产生用户数据**：9 张表全是内容表，无收藏/最近查看/筛选历史（有测试断言）。
+- **图片不进包**（C-03）：按需下载缓存，上限 150 MB，LRU 淘汰；失败降级占位图，不阻塞文字。
+- **「查看官网原文」需要 `url_launcher`**：打开失败会退回复制并如实说明。
+- **更新提示的机制已建好但默认不报更新**：本项目没有内容分发服务端，`NoopRecipeUpdateChecker` 永远返回 null（不编造提示）。接增量包服务时替换 checker 即可。
+- **内容包随 App 发版**：没有在线增量包；`build_bundle.py --content-mode excerpt` 可切授权模式（受 C-04 法务结论约束，当前 full）。
+
+## 待确认（不阻塞使用，但影响验收口径）
+
+见 [`M27-内容包契约-v1.md`](M27-内容包契约-v1.md) §10.2 与 §10.9：无贝类冲突 5 道 vs 需求「3 道」、乳制品分档、白话说明来源、残留拉丁词白名单、`content_mode`、5.6 主流程与字段规则冲突。
