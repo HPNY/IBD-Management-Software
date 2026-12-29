@@ -60,8 +60,10 @@ class _RecipeBrowsePageState extends State<RecipeBrowsePage> {
       for (final entry in widget.initialSelection.entries)
         if (entry.value.isNotEmpty) entry.key: {...entry.value},
     };
+    // 需求 5.2 主流程第 5 条：分类可折叠，**默认展开前 3 类**。
+    // （6 类全展开会让首屏只剩两三个分类标题，与筛选面板口径也不一致。）
     _expanded = <String>{
-      for (final category in widget.labelBook.categories) category.id,
+      for (final category in widget.labelBook.categories.take(3)) category.id,
     };
   }
 

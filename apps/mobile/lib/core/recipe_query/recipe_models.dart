@@ -446,14 +446,24 @@ class RecipeLabelBook {
       ];
     }
 
-    final categories = <RecipeLabelCategory>[
-      for (final item in mapList(json['categories']))
-        RecipeLabelCategory.fromBundle(item),
-    ]..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
     final labels = <RecipeLabelEntry>[
       for (final item in mapList(json['labels']))
         RecipeLabelEntry.fromBundle(item),
     ];
+    var categories = <RecipeLabelCategory>[
+      for (final item in mapList(json['categories']))
+        RecipeLabelCategory.fromBundle(item),
+    ];
+    // 需求 5.2 异常流：分类顺序配置错误 → 按 sort_order 兜底，忽略未知分类。
+    // 分类表整体缺失时从标签的 category_id 反推，避免整页只剩空白。
+    if (categories.isEmpty && labels.isNotEmpty) {
+      final ids = <String>{for (final label in labels) label.categoryId};
+      categories = <RecipeLabelCategory>[
+        for (final id in ids)
+          RecipeLabelCategory(id: id, zh: id, en: id, sortOrder: 0),
+      ];
+    }
+    categories.sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
     return RecipeLabelBook(
       categories: List<RecipeLabelCategory>.unmodifiable(categories),
       labels: List<RecipeLabelEntry>.unmodifiable(labels),

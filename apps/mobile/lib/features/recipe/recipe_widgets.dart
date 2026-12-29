@@ -53,12 +53,17 @@ class RecipeImage extends StatefulWidget {
     this.size = 76,
     this.radius = 14,
     this.cache,
+    this.onStorageFull,
   });
 
   final String? imageUrl;
   final double size;
   final double radius;
   final RecipeImageCache? cache;
+
+  /// 图片缓存已满（`storageFull`）时通知调用方一次，由页面提示「清理图片缓存」。
+  /// 需求 5.1 异常流：存储不足 → 提示清理图片缓存，保留文字数据。
+  final VoidCallback? onStorageFull;
 
   @override
   State<RecipeImage> createState() => _RecipeImageState();
@@ -69,6 +74,13 @@ class _RecipeImageState extends State<RecipeImage> {
   static Future<RecipeImageCache>? _sharedCache;
 
   String? _filePath;
+
+  /// 是否已失败（决定是否显示「重试」）。
+  bool _failed = false;
+
+  /// 是否已就 storageFull 通知过调用方（避免几十张卡各弹一次）。
+  bool _storageFullNotified = false;
+
   @override
   void initState() {
     super.initState();
@@ -93,14 +105,30 @@ class _RecipeImageState extends State<RecipeImage> {
           await (_sharedCache ??= createRecipeImageCache());
       final result = await cache.ensure(url);
       if (!mounted) return;
+      if (result.needsCacheCleanup && !_storageFullNotified) {
+        _storageFullNotified = true;
+        widget.onStorageFull?.call();
+      }
       setState(() {
         _filePath = result.isReady ? result.filePath : null;
+        _failed = !result.isReady;
       });
     } catch (_) {
       // 图片失败绝不影响文字：安静回落占位图。
       // 清掉失败的共享实例，下次进入页面还能重试（例如缓存目录暂时不可用）。
       _sharedCache = null;
+      if (!mounted) return;
+      setState(() => _failed = true);
     }
+  }
+
+  /// 需求 5.1 / 5.6 异常流：图片失败要给「重试」，而不只是占位图。
+  void _retry() {
+    setState(() {
+      _filePath = null;
+      _failed = false;
+    });
+    _resolve();
   }
 
   @override
@@ -116,24 +144,62 @@ class _RecipeImageState extends State<RecipeImage> {
             ? Image.file(
                 File(path),
                 fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => _placeholder(context),
+                errorBuilder: (_, __, ___) => _placeholder(
+                  context,
+                  onRetry: _retry,
+                ),
               )
-            : _placeholder(context),
+            : _placeholder(context, onRetry: _failed ? _retry : null),
       ),
     );
   }
 
-  /// 占位图。加载中与失败用同一个**静态**占位：
-  /// 列表里几十张卡片同时转圈既吵，也会让 `pumpAndSettle` 永远不收敛。
-  Widget _placeholder(BuildContext context) {
-    return Container(
-      color: context.ibd.brandSoft,
-      alignment: Alignment.center,
-      child: Icon(
-        Icons.restaurant_menu_rounded,
-        size: widget.size * 0.42,
-        color: context.ibd.brandInk,
-      ),
+  /// 占位图。加载中与失败用同一个**静态**占位（列表里几十张卡同时转圈既吵，
+  /// 也会让 `pumpAndSettle` 永远不收敛）；失败时叠加一个「重试」角标。
+  ///
+  /// 需求 5.1 / 5.6 异常流：图片失败 → 占位图 **+ 重试**，且不得影响文字与筛选。
+  Widget _placeholder(BuildContext context, {VoidCallback? onRetry}) {
+    final icon = Icon(
+      Icons.restaurant_menu_rounded,
+      size: widget.size * 0.42,
+      color: context.ibd.brandInk,
+    );
+    if (onRetry == null) {
+      return Container(
+        color: context.ibd.brandSoft,
+        alignment: Alignment.center,
+        child: icon,
+      );
+    }
+    return Stack(
+      fit: StackFit.expand,
+      children: <Widget>[
+        Container(color: context.ibd.brandSoft, alignment: Alignment.center, child: icon),
+        Positioned(
+          right: 2,
+          bottom: 2,
+          child: Semantics(
+            button: true,
+            label: '图片加载失败，点按重试',
+            child: InkWell(
+              onTap: onRetry,
+              borderRadius: BorderRadius.circular(10),
+              child: Container(
+                padding: const EdgeInsets.all(2),
+                decoration: BoxDecoration(
+                  color: context.ibd.surface.withValues(alpha: 0.9),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  Icons.refresh_rounded,
+                  size: 14,
+                  color: context.ibd.brandInk,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -238,6 +304,7 @@ class RecipeCard extends StatelessWidget {
     this.labelBook,
     this.imageCache,
     this.matchLabel,
+    this.onStorageFull,
   });
 
   final RecipeQueryDoc doc;
@@ -250,6 +317,9 @@ class RecipeCard extends StatelessWidget {
   final RecipeLabelBook? labelBook;
 
   final RecipeImageCache? imageCache;
+
+  /// 图片缓存已满时通知页面（需求 5.1：提示清理图片缓存）。
+  final VoidCallback? onStorageFull;
 
   @override
   Widget build(BuildContext context) {
@@ -289,6 +359,7 @@ class RecipeCard extends StatelessWidget {
             imageUrl: doc.imageUrl,
             size: compact ? 56 : (wide ? 96 : 76),
             cache: imageCache,
+            onStorageFull: onStorageFull,
           ),
           SizedBox(width: compact ? 10 : 12),
           Expanded(

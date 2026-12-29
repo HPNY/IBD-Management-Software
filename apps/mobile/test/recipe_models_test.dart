@@ -319,6 +319,87 @@ void main() {
       expect(book.byTagId('is_soup')?.recipeCount, 12);
     });
 
+    test('需求 5.2 异常流：分类表缺失时从标签反推，不显示空白页', () {
+      final derived = RecipeLabelBook.fromBundle(<String, dynamic>{
+        'categories': <Object>[],
+        'labels': <Object>[
+          <String, dynamic>{
+            'tag_id': 'is_lunch',
+            'category_id': 'meal',
+            'zh': '午餐',
+            'en': 'Lunch',
+            'explainer_zh': '内容方标注为「午餐」这一餐次的菜。',
+            'polarity': 'positive',
+            'recipe_count': 1,
+            'sort_order': 100,
+            'in_source_filter': true,
+          },
+          <String, dynamic>{
+            'tag_id': 'is_soup',
+            'category_id': 'course',
+            'zh': '汤',
+            'en': 'Soup',
+            'explainer_zh': '内容方标注为「汤」的菜。',
+            'polarity': 'positive',
+            'recipe_count': 1,
+            'sort_order': 100,
+            'in_source_filter': true,
+          },
+        ],
+      });
+
+      // 两个分类都反推出来了，且各自能取到标签。
+      expect(derived.categories, hasLength(2));
+      expect(derived.labelsOf('meal'), hasLength(1));
+      expect(derived.labelsOf('course'), hasLength(1));
+    });
+
+    test('需求 5.2 异常流：未知分类的标签被忽略（不出现空分组）', () {
+      final book = RecipeLabelBook.fromBundle(<String, dynamic>{
+        'categories': <Object>[
+          <String, dynamic>{
+            'id': 'meal',
+            'zh': '餐次',
+            'en': 'Meal',
+            'sort_order': 10,
+          },
+        ],
+        'labels': <Object>[
+          <String, dynamic>{
+            'tag_id': 'is_lunch',
+            'category_id': 'meal',
+            'zh': '午餐',
+            'en': 'Lunch',
+            'explainer_zh': '内容方标注为「午餐」这一餐次的菜。',
+            'polarity': 'positive',
+            'recipe_count': 1,
+            'sort_order': 100,
+            'in_source_filter': true,
+          },
+          <String, dynamic>{
+            'tag_id': 'orphan',
+            'category_id': 'not_a_category',
+            'zh': '孤儿',
+            'en': 'Orphan',
+            'explainer_zh': '不属于任何已知分类。',
+            'polarity': 'positive',
+            'recipe_count': 1,
+            'sort_order': 100,
+            'in_source_filter': false,
+          },
+        ],
+      });
+
+      expect(book.categories, hasLength(1));
+      expect(book.labelsOf('meal'), hasLength(1));
+      // 「忽略未知分类」的准确含义：未知分类不会成为分组，
+      // 因此通过分类能到达的标签只有 1 条（孤儿标签不可达）。
+      final reachable = book.categories
+          .expand((category) => book.labelsOf(category.id))
+          .length;
+      expect(reachable, 1);
+    });
+
     test('byTagId 查不到返回 null', () {
       expect(book.byTagId('not_a_tag'), isNull);
     });

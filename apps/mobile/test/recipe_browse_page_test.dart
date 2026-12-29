@@ -55,6 +55,18 @@ const RecipeLabelBook _book = RecipeLabelBook(
       sortOrder: 100,
       inSourceFilter: true,
     ),
+    // 第 6 类（dietary）的标签：用于验证「默认只展开前 3 类」。
+    RecipeLabelEntry(
+      tagId: 'is_vegan',
+      categoryId: 'dietary',
+      zh: '纯素',
+      en: 'Vegan',
+      explainerZh: '内容方标注为纯素的菜，不含任何动物来源成分。',
+      polarity: 'positive',
+      recipeCount: 1,
+      sortOrder: 100,
+      inSourceFilter: false,
+    ),
     // 覆盖 0 道：必须置灰并写「暂无可查食谱」（需求 5.2 异常流）。
     RecipeLabelEntry(
       tagId: 'is_fat_free',
@@ -124,7 +136,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('需求 11.1：6 类目录全部可见且默认展开', (tester) async {
+  testWidgets('需求 11.1：6 类目录标题全部可见', (tester) async {
     await pumpBrowse(tester);
 
     for (final category in _book.categories) {
@@ -134,6 +146,20 @@ void main() {
     expect(find.textContaining('午餐'), findsOneWidget);
     expect(find.textContaining('发作期友好'), findsOneWidget);
     expect(find.textContaining('无脂'), findsOneWidget);
+  });
+
+  testWidgets('需求 5.2：默认只展开前 3 类，第 6 类需点开才可见', (tester) async {
+    await pumpBrowse(tester);
+
+    // 前 3 类（餐次/特殊场景/排除成分）默认展开。
+    expect(find.textContaining('午餐'), findsOneWidget);
+    // 第 6 类（饮食模式）默认折叠 → 其标签不可见。
+    expect(find.textContaining('纯素'), findsNothing);
+
+    // 点开「饮食模式」后可见。
+    await tester.tap(find.text('饮食模式'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('纯素'), findsOneWidget);
   });
 
   testWidgets('需求 5.2 异常流：覆盖 0 道写明「暂无可查食谱」且点击无效', (tester) async {

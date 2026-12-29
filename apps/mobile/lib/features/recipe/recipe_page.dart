@@ -90,6 +90,28 @@ class _RecipePageState extends State<RecipePage> {
   bool _globalOr = false;
   RecipeSort _sort = RecipeSort.name;
 
+  /// 图片缓存已满的提示只弹一次（否则几十张卡会各弹一次）。
+  bool _storageHintShown = false;
+
+  void _onStorageFull() {
+    if (_storageHintShown || !mounted) return;
+    _storageHintShown = true;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        // 需求 5.1 异常流：存储不足 → 提示清理图片缓存，保留文字数据。
+        content: const Text('图片缓存已满，清理后可继续缓存图片（文字内容不受影响）'),
+        action: SnackBarAction(
+          label: '去清理',
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => const RecipeAboutPage(),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   void initState() {
     super.initState();
@@ -299,6 +321,7 @@ class _RecipePageState extends State<RecipePage> {
                         doc: doc,
                         labelBook: _labelBook,
                         matchLabel: view.matchLabels[doc.id],
+                        onStorageFull: _onStorageFull,
                         onTap: () => _openDetail(doc),
                       ),
                     );

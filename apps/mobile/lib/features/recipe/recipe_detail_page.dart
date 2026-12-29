@@ -5,6 +5,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/recipe/recipe_content_repository.dart';
 import '../../core/recipe_query/recipe_query.dart';
@@ -12,6 +13,7 @@ import '../../core/ui/cards.dart';
 import 'recipe_disclaimer.dart';
 import '../../core/ui/state_views.dart';
 import '../../core/ui/theme.dart';
+import 'recipe_about_page.dart';
 import 'recipe_card_sheet.dart';
 import 'recipe_notes_html.dart';
 import 'recipe_widgets.dart';
@@ -83,6 +85,27 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
   final Set<String> _expandedCategories = <String>{};
 
   bool _showAllNutrients = false;
+
+  /// 图片缓存已满的提示只弹一次。
+  bool _storageHintShown = false;
+
+  void _onStorageFull() {
+    if (_storageHintShown || !mounted) return;
+    _storageHintShown = true;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: const Text('图片缓存已满，可在「内容与存储」里清理（文字内容不受影响）'),
+        action: SnackBarAction(
+          label: '去清理',
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => const RecipeAboutPage(),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
   RecipeDetailData? _data;
   Object? _error;
   bool _loading = true;
@@ -117,16 +140,30 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
     }
   }
 
+  /// 需求 5.6 验收：「点击查看官网原文」要**打开**正确的链接（id 与 slug 正确）。
+  ///
+  /// 打开失败（设备无浏览器 / URL 非法）时退回复制，并**如实说明**——
+  /// 不能静默失败，也不能谎称已打开。
   Future<void> _openLink(String url) async {
     final opener = widget.onOpenLink;
     if (opener != null) {
       await opener(url);
       return;
     }
+    final uri = Uri.tryParse(url);
+    var opened = false;
+    if (uri != null) {
+      try {
+        opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      } catch (_) {
+        opened = false;
+      }
+    }
+    if (opened) return;
     await Clipboard.setData(ClipboardData(text: url));
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('原文链接已复制，可粘贴到浏览器打开')),
+      const SnackBar(content: Text('无法直接打开浏览器，原文链接已复制')),
     );
   }
 
@@ -192,6 +229,7 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
                   imageUrl: detail.imageUrl,
                   size: MediaQuery.of(context).size.width - 32,
                   radius: 16,
+                  onStorageFull: _onStorageFull,
                 ),
               ),
             ),

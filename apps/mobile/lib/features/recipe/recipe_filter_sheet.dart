@@ -125,7 +125,8 @@ class _RecipeFilterSheetState extends State<_RecipeFilterSheet> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              label.explainerZh,
+              // 需求 5.2 异常流：白话说明缺失 → 显示英文原名，不显示空白气泡。
+              label.explainerZh.isNotEmpty ? label.explainerZh : label.en,
               style: TextStyle(
                 fontSize: 14,
                 height: 1.5,

@@ -12,6 +12,7 @@ import '../../core/recipe/recipe_content_status.dart';
 import '../../core/recipe/recipe_library.dart';
 import '../../core/recipe/recipe_content_repository.dart';
 import '../../core/recipe/recipe_manifest.dart';
+import '../../core/recipe/recipe_update.dart';
 import '../../core/ui/cards.dart';
 import '../../core/ui/state_views.dart';
 import '../../core/ui/theme.dart';
@@ -77,6 +78,8 @@ class RecipeAboutPage extends StatefulWidget {
     this.loadManifest,
     this.loadDistributions,
     this.imageCache,
+    this.updateChecker,
+    this.onDownloadUpdate,
   });
 
   final RecipeManifestLoader? loadManifest;
@@ -86,6 +89,12 @@ class RecipeAboutPage extends StatefulWidget {
 
   /// 测试注入；生产走 [createRecipeImageCache]。
   final RecipeImageCache? imageCache;
+
+  /// 内容包更新检查器；默认 [NoopRecipeUpdateChecker]（本项目无内容分发服务端）。
+  final RecipeUpdateChecker? updateChecker;
+
+  /// 用户确认下载后的回调（测试注入）。默认实现只提示「增量包服务未配置」。
+  final Future<void> Function(RecipeBundleUpdate update)? onDownloadUpdate;
 
   @override
   State<RecipeAboutPage> createState() => _RecipeAboutPageState();
@@ -99,6 +108,8 @@ class _RecipeAboutPageState extends State<RecipeAboutPage> {
   bool _clearing = false;
 
   RecipeDistributions? _distributions;
+
+  RecipeBundleUpdate? _update;
 
   /// 「重新导入」进行中：按钮变文案，且重复点击直接忽略。
   bool _repairing = false;
@@ -119,6 +130,20 @@ class _RecipeAboutPageState extends State<RecipeAboutPage> {
         await (widget.loadManifest?.call() ?? loadRecipeManifest());
     final distributions = await (widget.loadDistributions?.call() ??
         loadRecipeDistributions());
+    // 需求 5.1 主流程第 5 条：有新内容包时提示更新（需用户同意，默认仅 Wi-Fi）。
+    RecipeBundleUpdate? update;
+    try {
+      final checker = widget.updateChecker ??
+          const NoopRecipeUpdateChecker();
+      final found = await checker.check(manifest?.version ?? '');
+      if (found != null &&
+          isRecipeUpdateNewer(found, manifest?.version ?? '')) {
+        update = found;
+      }
+    } catch (_) {
+      // 检查失败不打扰用户（离线字典，更新是可选增强）。
+      update = null;
+    }
     final result = RecipeLibrary.instance.lastResult;
     RecipeImageCacheStats? stats;
     try {
@@ -133,6 +158,7 @@ class _RecipeAboutPageState extends State<RecipeAboutPage> {
       _manifest = manifest;
       _stats = stats;
       _distributions = distributions;
+      _update = update;
       _loadResult = result;
       _loading = false;
     });
@@ -201,6 +227,7 @@ class _RecipeAboutPageState extends State<RecipeAboutPage> {
           : ListView(
               padding: const EdgeInsets.only(bottom: 24),
               children: [
+                _updateCard(context),
                 _bundleCard(context),
                 _imageCacheCard(context),
                 _sourceCard(context),
@@ -209,6 +236,98 @@ class _RecipeAboutPageState extends State<RecipeAboutPage> {
     );
   }
 
+  /// 需求 5.1 主流程第 5 条：有新内容包时提示更新，需用户同意（默认仅 Wi-Fi）。
+  Widget _updateCard(BuildContext context) {
+    final update = _update;
+    if (update == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+      child: IbdCard(
+        radius: 16,
+        color: context.ibd.brandSoft,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  Icons.system_update_alt_rounded,
+                  size: 18,
+                  color: context.ibd.brandInk,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  '发现新版本 ${update.version}',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: context.ibd.textPrimary,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              update.releaseNote ?? '内容包已更新，包含食谱与标签的修订。',
+              style: TextStyle(
+                fontSize: 12,
+                height: 1.45,
+                color: context.ibd.textSecondary,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              '大小 ${update.sizeLabel} · 默认仅在 Wi-Fi 下下载，需你确认后才会开始。',
+              style: TextStyle(
+                fontSize: 11,
+                color: context.ibd.textSecondary,
+              ),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: () => _confirmUpdate(update),
+              icon: const Icon(Icons.download_rounded, size: 16),
+              label: const Text('下载更新'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _confirmUpdate(RecipeBundleUpdate update) async {
+    // 需求 5.1：需用户同意。二次确认里写明「仅 Wi-Fi」与体积。
+    final agreed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: dialogContext.ibd.surface,
+        title: Text('下载内容包 ${update.version}？'),
+        content: Text(
+          '大小 ${update.sizeLabel}。默认仅在 Wi-Fi 下下载；若在移动网络下继续，可能产生流量费用。下载完成后下次启动生效。',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('以后再说'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('下载'),
+          ),
+        ],
+      ),
+    );
+    if (agreed != true || !mounted) return;
+    final onDownload = widget.onDownloadUpdate;
+    if (onDownload != null) {
+      await onDownload(update);
+      return;
+    }
+    // 生产默认实现：本项目没有内容分发服务端，增量包尚不可下载。
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('增量包下载服务尚未配置，请通过 App 商店更新到新版本')),
+    );
+  }
   Widget _bundleCard(BuildContext context) {
     final manifest = _manifest;
     final result = _loadResult;
