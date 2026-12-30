@@ -172,7 +172,7 @@ App (apps/mobile)
 | 方法 | 路径 | 说明 |
 |---|---|---|
 | GET | `/manifest` | 当前发布版本的 `manifest.json`（无发布版本 → 404 `no_release`） |
-| GET | `/files/:name` | `name ∈ {recipes,labels,nutrients_zh}` → 对应 JSON 原文 |
+| GET | `/files/:name` | `name ∈ {recipes,labels,nutrients_zh}` → 对应 JSON 原文。**带不带 `.json` 都接受**（App 端实测是去掉扩展名再请求的，两种写法必须返回完全相同的字节） |
 
 > App 侧同步协议：先取 `/manifest` 比 `version`；比本地新则依次下载三个文件，按 `checksum_covers` 顺序拼接字节算 SHA-256 与 `manifest.checksum` 比对，通过则落盘并切换 source。
 
@@ -183,6 +183,7 @@ App (apps/mobile)
 - `manifest.checksum_covers` 固定为 `["recipes.json","labels.json","nutrients_zh.json"]`；
 - `manifest.recipe_count` 必须等于 `recipes_json` 数组长度（App 端会校验，不符视为损坏）；
 - `manifest.min_app_version` 默认取当前 App 版本下限，发布时可覆盖。
+- `manifest.size_bytes` = 三份内容文件的总字节（**不含 manifest 自身**，避免「体积含 manifest、manifest 又含体积」的循环）。App 端关于页会读它；取不到就隐藏体积行，不编造数字。
 
 ## 6. App 端同步协议
 

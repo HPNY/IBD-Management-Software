@@ -578,7 +578,13 @@ export class RecipeContentService {
       translation_note:
         input.translationNote?.trim() || DEFAULT_MANIFEST_META.translation_note,
     };
-    const manifestJson = JSON.stringify(manifest);
+    // 体积只统计三份内容文件（不含 manifest 自身），避免「manifest 里写体积、体积又含 manifest」的循环。
+    // App 端关于页会读这个字段；取不到就隐藏体积行（不编造数字）。
+    const sizeBytes =
+      Buffer.byteLength(recipesJson, "utf8") +
+      Buffer.byteLength(labelsJson, "utf8") +
+      Buffer.byteLength(nutrientsJson, "utf8");
+    const manifestJson = JSON.stringify({ ...manifest, size_bytes: sizeBytes });
 
     const release = await this.dataSource.transaction(async (manager) => {
       const saved = await manager.save(
@@ -897,7 +903,11 @@ export class RecipeContentService {
   async getPackFile(name: string): Promise<string | null> {
     const release = await this.latestRelease();
     if (!release) return null;
-    switch (name) {
+    // 契约 §4.3 的 `name` **不带扩展名**（`recipes` / `labels` / `nutrients_zh`），
+    // 但调用方也可能直接传 `recipes.json`。两种都接受——路径写法不同就 404 是最没必要
+    // 的失败方式（App 端实测就是去掉 `.json` 再请求的）。
+    const normalized = name.endsWith(".json") ? name : `${name}.json`;
+    switch (normalized) {
       case "recipes.json":
         return release.recipesJson;
       case "labels.json":

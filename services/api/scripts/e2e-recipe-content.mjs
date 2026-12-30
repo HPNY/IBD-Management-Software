@@ -180,6 +180,23 @@ assert(
 );
 steps.push("checksum_over_http_bytes");
 
+// 8b. 路径两种写法：契约 §4.3 的 name 不带扩展名，App 端实测就是去掉 .json 再请求。
+{
+  const withExt = await raw(PACK + "/files/recipes.json");
+  const withoutExt = await raw(PACK + "/files/recipes");
+  assert(
+    withExt.equals(withoutExt),
+    "/files/recipes 与 /files/recipes.json 必须返回完全相同的字节",
+  );
+  const bogus = await fetch(base + PACK + "/files/bogus");
+  assert(bogus.status === 404, "未知文件名应 404，实际 " + bogus.status);
+  assert(
+    typeof manifest.size_bytes === "number" && manifest.size_bytes > 0,
+    "manifest.size_bytes 应为正数",
+  );
+  steps.push("pack_path_both_forms");
+}
+
 // 9. 内容包结构（App 端 loader 会做同样的检查）
 const recipesJson = JSON.parse(first.files[0].toString("utf8"));
 assert(Array.isArray(recipesJson), "recipes.json 顶层必须是数组");

@@ -305,7 +305,27 @@ async function main() {
     modeErr = String((e as Error).message);
   }
   assert(modeErr.includes("content_mode"), "非法 content_mode 应被拒，实际: " + modeErr);
-  checks.push("发布快照：校验和自洽 + manifest/标签/营养字段映射全部正确 + content_mode 校验");
+  // 契约 §4.3 的 name 不带扩展名；两种写法都必须取到同一份内容。
+  assert(
+    (await service.getPackFile("recipes")) === recipesJson,
+    "不带扩展名的 recipes 应取到与 recipes.json 相同的内容",
+  );
+  assert(
+    (await service.getPackFile("labels")) === labelsJson,
+    "不带扩展名的 labels 应取到与 labels.json 相同的内容",
+  );
+  assert(
+    (await service.getPackFile("nutrients_zh")) === nutrientsJson,
+    "不带扩展名的 nutrients_zh 应取到与 nutrients_zh.json 相同的内容",
+  );
+  assert((await service.getPackFile("bogus")) === null, "未知文件名应返回 null");
+  assert(
+    typeof manifest!.size_bytes === "number" && (manifest!.size_bytes as number) > 0,
+    "manifest.size_bytes 应为正数（App 端关于页会读）",
+  );
+  checks.push(
+    "发布快照：校验和自洽 + manifest/标签/营养字段映射 + content_mode 校验 + 路径两种写法 + size_bytes",
+  );
 
   // 从未发布时公开读取应为 null
   const emptyService = (await newService()).service;
