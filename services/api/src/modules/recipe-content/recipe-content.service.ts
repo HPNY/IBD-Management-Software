@@ -551,6 +551,15 @@ export class RecipeContentService {
       .update(nutrientsJson, "utf8")
       .digest("hex");
 
+    // App 端 `RecipeBundleManifest.parse` 只接受 full / excerpt，传别的值会让整个包被拒收
+    // （判为 manifestInvalid）。这里提前拦，避免产出一个 App 加载不了的发布版本。
+    const contentMode = input.contentMode?.trim() || DEFAULT_MANIFEST_META.content_mode;
+    if (contentMode !== "full" && contentMode !== "excerpt") {
+      throw new BadRequestException(
+        `content_mode 必须是 full 或 excerpt，实际 ${contentMode}`,
+      );
+    }
+
     const manifest = {
       version,
       checksum,
@@ -561,7 +570,7 @@ export class RecipeContentService {
       label_category_count: categories.length,
       nutrient_count: nutrientItems.length,
       min_app_version: input.minAppVersion?.trim() || "0.3.0",
-      content_mode: input.contentMode?.trim() || DEFAULT_MANIFEST_META.content_mode,
+      content_mode: contentMode,
       published_at: new Date().toISOString().slice(0, 10),
       source_name: input.sourceName?.trim() || DEFAULT_MANIFEST_META.source_name,
       source_url: input.sourceUrl?.trim() ?? DEFAULT_MANIFEST_META.source_url,

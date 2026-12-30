@@ -297,7 +297,15 @@ async function main() {
   assert(energy!.count === 1 && energy!.coverage === 1, "Energy 覆盖数应为 1/1");
   const protein = parsedNutrients.items.find((i) => i.key === "Protein");
   assert(protein!.count === 0 && protein!.coverage === 0, "Protein 覆盖数应为 0");
-  checks.push("发布快照：校验和自洽 + manifest/标签/营养字段映射全部正确");
+  // App 端只接受 full / excerpt，非法值会让整个包被拒收。
+  let modeErr = "";
+  try {
+    await service.publishRelease({ contentMode: "bogus" });
+  } catch (e) {
+    modeErr = String((e as Error).message);
+  }
+  assert(modeErr.includes("content_mode"), "非法 content_mode 应被拒，实际: " + modeErr);
+  checks.push("发布快照：校验和自洽 + manifest/标签/营养字段映射全部正确 + content_mode 校验");
 
   // 从未发布时公开读取应为 null
   const emptyService = (await newService()).service;
