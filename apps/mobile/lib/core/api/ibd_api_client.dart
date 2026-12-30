@@ -69,6 +69,10 @@ class ParseJobDto {
   }
 }
 
+/// M-28 内容包读取接口前缀（服务端 `@Public()`：食谱不含用户数据，
+/// App 可能在登录前就展示食谱）。
+const String kRecipeContentPackPath = '/api/v1/recipe-content/pack';
+
 class IbdApiException implements Exception {
   IbdApiException(this.message, {this.body, this.statusCode});
 
@@ -550,6 +554,38 @@ class IbdApiClient {
     );
     _ensureOk(res, 'addAdverseEvent');
     return _json(res);
+  }
+
+  // ---------------------------------------------------------------- M-28 内容包
+
+  /// M-28：取当前发布版本的 `manifest.json` 原文。
+  ///
+  /// 公开接口（`auth: false`）：食谱内容不含用户数据，且 App 可能在登录前展示食谱。
+  /// 返回 null 表示服务端还没发布过任何版本（404 `no_release`）——那是正常态，
+  /// 调用方按「没有更新」处理，不要当错误报给用户。
+  Future<Uint8List?> recipePackManifest() async {
+    final res = await _send(
+      'GET',
+      config.uri('$kRecipeContentPackPath/manifest'),
+      auth: false,
+    );
+    if (res.statusCode == 404) return null;
+    _ensureOk(res, 'recipePackManifest');
+    // 用 bodyBytes 而不是 body：校验和算的是**字节**，
+    // 经 body 解码再编码一遍可能改变非 ASCII 内容的字节表示。
+    return res.bodyBytes;
+  }
+
+  /// M-28：下载一个内容包文件。[name] 不带扩展名（`recipes` / `labels` /
+  /// `nutrients_zh`），与契约 §4.3 的 `/files/:name` 一致。
+  Future<Uint8List> recipePackFile(String name) async {
+    final res = await _send(
+      'GET',
+      config.uri('$kRecipeContentPackPath/files/$name'),
+      auth: false,
+    );
+    _ensureOk(res, 'recipePackFile($name)');
+    return res.bodyBytes;
   }
 
   void dispose() => _client.close();

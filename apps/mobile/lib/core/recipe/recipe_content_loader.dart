@@ -67,11 +67,13 @@ class RecipeContentLoader {
   RecipeContentLoader({
     Database? database,
     RecipeAssetSource? source,
+    RecipeAssetSource? seedSource,
     String? currentAppVersion,
     int maxRepairAttempts = kRecipeContentMaxRepairAttempts,
     DateTime Function()? clock,
   })  : _databaseOverride = database,
         source = source ?? RecipeAssetSource.assets(),
+        _seedSource = seedSource,
         _currentAppVersion =
             currentAppVersion ?? kRecipeContentDefaultAppVersion,
         _maxRepairAttempts = maxRepairAttempts < 1 ? 1 : maxRepairAttempts,
@@ -79,8 +81,14 @@ class RecipeContentLoader {
 
   final Database? _databaseOverride;
 
-  /// 内容包来源（生产 = 内置资源包；测试 = 真实文件目录）。
+  /// 内容包来源（生产 = 内置资源包或已同步的下载目录；测试 = 真实文件目录）。
   final RecipeAssetSource source;
+
+  /// M-28：主源不可用时的兜底来源（生产 = 内置种子包）。
+  ///
+  /// 为什么需要：主源可能是「同步到本地的服务端发布包」。它损坏时，自愈反复重读
+  /// 同一份坏数据**永远不可能成功**，必须回到内置种子包——否则用户只能重装 App。
+  final RecipeAssetSource? _seedSource;
 
   final String _currentAppVersion;
   final int _maxRepairAttempts;
@@ -89,6 +97,23 @@ class RecipeContentLoader {
   RecipeContentStatus _status = RecipeContentStatus.notInstalled;
   RecipeContentLoadResult? _lastResult;
   Future<RecipeContentLoadResult>? _inFlight;
+
+  /// 换一个内容包来源，其余配置（库、App 版本、修复上限、时钟）原样保留。
+  ///
+  /// 为什么放在加载器上、而不是由调用方重新构造：库的覆盖参数是测试接缝，
+  /// 调用方重新构造会悄悄丢掉它，导致测试与生产走两条不同的代码路径。
+  RecipeContentLoader withSource(
+    RecipeAssetSource source, {
+    RecipeAssetSource? seedSource,
+  }) =>
+      RecipeContentLoader(
+        database: _databaseOverride,
+        source: source,
+        seedSource: seedSource,
+        currentAppVersion: _currentAppVersion,
+        maxRepairAttempts: _maxRepairAttempts,
+        clock: _clock,
+      );
 
   /// 当前状态（需求 5.1 状态机）。
   RecipeContentStatus get status => _status;
@@ -235,9 +260,13 @@ class RecipeContentLoader {
   }
 
   /// 读 manifest → 校验 min_app_version / SHA-256 / 条数 → 解析三份内容文件。
-  Future<_RecipePayload> _readAndVerify() async {
+  ///
+  /// [from] 用于自愈时改读兜底来源（M-28：下载包损坏 → 回到内置种子包）；
+  /// 不传就是正常的主源。
+  Future<_RecipePayload> _readAndVerify([RecipeAssetSource? from]) async {
+    final src = from ?? source;
     final manifest = RecipeBundleManifest.parse(
-      await source.read(kRecipeManifestFile),
+      await src.read(kRecipeManifestFile),
     );
 
     // 需求 5.1 异常流：App 版本低于 min_app_version → 不加载该包，保留旧包只读。
@@ -251,7 +280,7 @@ class RecipeContentLoader {
     }
 
     // 需求 5.1：SHA-256 覆盖 checksum_covers 列出的文件，按序拼接后取哈希。
-    final digest = await source.sha256Of(manifest.checksumCovers);
+    final digest = await src.sha256Of(manifest.checksumCovers);
     if (digest.toLowerCase() != manifest.checksum) {
       throw RecipeContentException(
         RecipeContentErrorCode.checksumMismatch,
@@ -264,7 +293,7 @@ class RecipeContentLoader {
       warnings.add('checksum_covers 未包含 $kRecipeRecipesFile，食谱正文未被校验覆盖');
     }
 
-    final recipes = await source.readJsonArray(kRecipeRecipesFile);
+    final recipes = await src.readJsonArray(kRecipeRecipesFile);
     if (recipes.length != manifest.recipeCount) {
       // 需求 5.1 字段规则：recipe_count 必须等于实际加载条数，否则视为损坏。
       throw RecipeContentException(
@@ -273,8 +302,8 @@ class RecipeContentLoader {
       );
     }
 
-    final labelsDoc = await source.readJsonObject(kRecipeLabelsFile);
-    final nutrientsDoc = await source.readJsonObject(kRecipeNutrientsFile);
+    final labelsDoc = await src.readJsonObject(kRecipeLabelsFile);
+    final nutrientsDoc = await src.readJsonObject(kRecipeNutrientsFile);
     final categories = _mapList(labelsDoc['categories']);
     final labels = _mapList(labelsDoc['labels']);
     final nutrientItems = _mapList(nutrientsDoc['items']);
@@ -366,8 +395,12 @@ class RecipeContentLoader {
   }) async {
     RecipeContentException? last = cause;
     for (var attempt = 1; attempt <= _maxRepairAttempts; attempt++) {
+      // M-28：主源可能是「同步到本地的服务端发布包」。它损坏时反复重读同一份坏数据
+      // 不可能自愈，所以从第 2 次起改用内置种子包（[_seedSource]）。
+      // 没配 seedSource 时与旧行为完全一致（两次都读主源）。
+      final attemptSource = attempt > 1 ? (_seedSource ?? source) : source;
       try {
-        final payload = await _readAndVerify();
+        final payload = await _readAndVerify(attemptSource);
         return await _import(db, payload, repairAttempts: attempt);
       } on RecipeContentException catch (e) {
         last = e;

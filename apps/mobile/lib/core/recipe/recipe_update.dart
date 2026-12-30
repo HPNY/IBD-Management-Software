@@ -2,10 +2,11 @@
 //
 // 需求原文：「有新内容包时提示更新（默认仅 Wi-Fi，需用户同意）」。
 //
-// 现状与边界（如实说明）：本项目的内容包**随 App 发版内置**，没有内容分发服务端，
-// 所以生产用的默认实现 [NoopRecipeUpdateChecker] 永远返回 null——不会凭空提示更新。
-// 这里把「检查 → 提示 → 用户同意 → 下载」的**机制**建起来并测到，
-// 将来接入增量包服务时只需替换 checker，页面与测试不用改。
+// 现状与边界（如实说明）：M-27 的内容包**随 App 发版内置**、当时没有内容分发服务端，
+// 所以保留了 [NoopRecipeUpdateChecker]（永远返回 null——没有服务端时不凭空提示更新）。
+// M-28 起服务端有了公开的 `GET /recipe-content/pack/*`，真的实现是
+// [RecipePackUpdateChecker]（见 recipe_pack_syncer.dart），由 App 壳注入
+// `RecipeLibrary.instance.updateChecker`；页面仍保留 Noop 作为未注入时的兜底。
 
 import 'recipe_manifest.dart';
 
@@ -35,15 +36,16 @@ class RecipeBundleUpdate {
   }
 }
 
-/// 内容包更新检查器。生产默认实现见 [NoopRecipeUpdateChecker]。
+/// 内容包更新检查器。生产实现见 `RecipePackUpdateChecker`，兜底见 [NoopRecipeUpdateChecker]。
 abstract class RecipeUpdateChecker {
   /// 返回可用更新；没有更新或检查失败返回 null（检查失败不该打扰用户）。
   Future<RecipeBundleUpdate?> check(String currentVersion);
 }
 
-/// 默认实现：本项目没有内容分发服务端，因此永远「没有更新」。
+/// 兜底实现：没有内容分发服务端（或 App 壳还没注入真实现）时永远「没有更新」。
 ///
 /// 刻意不做成「假装检查」——那会在没有服务端的情况下编造更新提示。
+/// M-28 的生产实现见 `RecipePackUpdateChecker`。
 class NoopRecipeUpdateChecker implements RecipeUpdateChecker {
   const NoopRecipeUpdateChecker();
 

@@ -35,6 +35,12 @@ class RecipeAssetSource {
   final String? _rootPath;
   final String _assetDirectory;
 
+  /// 目录来源的根路径（assets 来源为 null）。
+  ///
+  /// M-28 用它把「当前生效的是哪份内容包」暴露给上层（日志、关于页、测试），
+  /// 避免上层再自己存一份可能漂移的副本。
+  String? get rootPath => _rootPath;
+
   /// 读取一个内容文件。缺文件抛 [RecipeContentErrorCode.assetMissing]。
   Future<Uint8List> read(String fileName) async {
     final bundle = _bundle;

@@ -5,6 +5,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
 
 import 'core/api/api_config.dart';
+import 'core/api/ibd_api_client.dart';
 import 'core/auth/auth_session.dart';
 import 'core/auth/token_store.dart';
 import 'core/diagnostics/diagnostics_prefs.dart';
@@ -12,6 +13,7 @@ import 'core/i18n/app_locale.dart';
 import 'core/identity/local_identity.dart';
 import 'core/notify/local_notify.dart';
 import 'core/recipe/recipe_library.dart';
+import 'core/recipe/recipe_pack_syncer.dart';
 import 'core/ui/accessibility.dart';
 import 'core/db/local_db.dart';
 import 'core/ui/theme.dart';
@@ -45,6 +47,10 @@ Future<void> main() async {
   // 展示「损坏」态与修复入口。
   unawaited(_warmRecipeContent());
 
+  // M-28：内置种子包就绪后，异步同步服务端发布的内容包（拿到就换源）。
+  // 不 await：同步失败/离线都不该拖慢启动，食谱页仍读内置内容。
+  unawaited(_syncRecipeContent(auth));
+
   // G1-MVP-4：应用启动只注册通知回调并读取冷启动点击，不主动请求系统权限。
   // 权限由提醒调度或用户在添加药物时显式同意后再请求。
   try {
@@ -73,6 +79,29 @@ Future<void> _warmRecipeContent() async {
     await RecipeLibrary.instance.bootstrap();
   } catch (_) {
     // 页面会据 RecipeLibrary.status 展示修复入口。
+  }
+}
+
+/// M-28：同步服务端发布的内容包，成功则切到本地副本并重新导入。
+///
+/// 为什么先 await [RecipeLibrary.bootstrap]：内容包导入是「删表重写」，
+/// 必须等首启那次导入结束，否则新旧两个加载器会并发写同一批内容表。
+///
+/// 任何失败都吞掉：离线 / 服务端未部署 / 校验不通过时，内置种子包继续可用，
+/// 同步只是可选增强，不该打扰用户。
+Future<void> _syncRecipeContent(AuthSession auth) async {
+  try {
+    await RecipeLibrary.instance.bootstrap();
+    // 客户端刻意不 dispose：关于页的「下载更新」要复用它（App 生命周期内长期存在）。
+    final api = IbdApiClient(ApiConfig.dev(), auth);
+    final syncer = await RecipePackSyncer.create(client: api);
+    final library = RecipeLibrary.instance;
+    library.packSyncer = syncer;
+    // 关于页的「检查更新」走同一个 manifest 接口，不额外造一份 HTTP 逻辑。
+    library.updateChecker = RecipePackUpdateChecker(syncer.remote);
+    await library.syncPack();
+  } catch (_) {
+    // 保持内置种子包可用。
   }
 }
 

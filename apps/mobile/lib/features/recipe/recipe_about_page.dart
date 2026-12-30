@@ -12,6 +12,7 @@ import '../../core/recipe/recipe_content_status.dart';
 import '../../core/recipe/recipe_library.dart';
 import '../../core/recipe/recipe_content_repository.dart';
 import '../../core/recipe/recipe_manifest.dart';
+import '../../core/recipe/recipe_pack_syncer.dart';
 import '../../core/recipe/recipe_update.dart';
 import '../../core/ui/cards.dart';
 import '../../core/ui/state_views.dart';
@@ -90,7 +91,10 @@ class RecipeAboutPage extends StatefulWidget {
   /// 测试注入；生产走 [createRecipeImageCache]。
   final RecipeImageCache? imageCache;
 
-  /// 内容包更新检查器；默认 [NoopRecipeUpdateChecker]（本项目无内容分发服务端）。
+  /// 内容包更新检查器（测试注入）。
+  ///
+  /// 生产默认走 `RecipeLibrary.instance.updateChecker`（M-28 由 App 壳注入真的
+  /// `RecipePackUpdateChecker`）；两者都没有时才回落 [NoopRecipeUpdateChecker]。
   final RecipeUpdateChecker? updateChecker;
 
   /// 用户确认下载后的回调（测试注入）。默认实现只提示「增量包服务未配置」。
@@ -133,7 +137,9 @@ class _RecipeAboutPageState extends State<RecipeAboutPage> {
     // 需求 5.1 主流程第 5 条：有新内容包时提示更新（需用户同意，默认仅 Wi-Fi）。
     RecipeBundleUpdate? update;
     try {
-      final checker = widget.updateChecker ?? const NoopRecipeUpdateChecker();
+      final checker = widget.updateChecker ??
+          RecipeLibrary.instance.updateChecker ??
+          const NoopRecipeUpdateChecker();
       final found = await checker.check(manifest?.version ?? '');
       if (found != null &&
           isRecipeUpdateNewer(found, manifest?.version ?? '')) {
@@ -272,14 +278,16 @@ class _RecipeAboutPageState extends State<RecipeAboutPage> {
                 color: context.ibd.textSecondary,
               ),
             ),
-            const SizedBox(height: 4),
-            Text(
-              '大小 ${update.sizeLabel} · 默认仅在 Wi-Fi 下下载，需你确认后才会开始。',
-              style: TextStyle(
-                fontSize: 11,
-                color: context.ibd.textSecondary,
+            if (update.sizeBytes > 0) ...[
+              const SizedBox(height: 4),
+              Text(
+                '体积约 ${update.sizeLabel}，需你确认后才会开始下载。',
+                style: TextStyle(
+                  fontSize: 11,
+                  color: context.ibd.textSecondary,
+                ),
               ),
-            ),
+            ],
             const SizedBox(height: 8),
             OutlinedButton.icon(
               onPressed: () => _confirmUpdate(update),
@@ -293,14 +301,20 @@ class _RecipeAboutPageState extends State<RecipeAboutPage> {
   }
 
   Future<void> _confirmUpdate(RecipeBundleUpdate update) async {
-    // 需求 5.1：需用户同意。二次确认里写明「仅 Wi-Fi」与体积。
+    // 需求 5.1：需用户同意。
+    //
+    // 如实说明（与需求原文的偏差）：需求写「默认仅 Wi-Fi」，但项目没有
+    // connectivity_plus，无法判定当前网络类型——**不假装能判定**，改成如实提示
+    // 「请留意流量」。二次确认本身保留。
     final agreed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         backgroundColor: dialogContext.ibd.surface,
         title: Text('下载内容包 ${update.version}？'),
         content: Text(
-          '大小 ${update.sizeLabel}。默认仅在 Wi-Fi 下下载；若在移动网络下继续，可能产生流量费用。下载完成后下次启动生效。',
+          '下载后立即生效。'
+          '${update.sizeBytes > 0 ? '体积约 ${update.sizeLabel}，' : ''}'
+          '请留意移动网络流量。',
         ),
         actions: [
           TextButton(
@@ -320,10 +334,36 @@ class _RecipeAboutPageState extends State<RecipeAboutPage> {
       await onDownload(update);
       return;
     }
-    // 生产默认实现：本项目没有内容分发服务端，增量包尚不可下载。
+    // M-28 生产实现：真的下载、校验、换源。
+    // 同步器未配置时如实说明——不谎称「已下载」或把责任推给 App 商店。
+    if (RecipeLibrary.instance.packSyncer == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('内容包同步尚未配置，请通过 App 商店更新到新版本')),
+      );
+      return;
+    }
+    final result = await RecipeLibrary.instance.syncPack();
+    await _load();
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('增量包下载服务尚未配置，请通过 App 商店更新到新版本')),
+      SnackBar(content: Text(_syncMessage(result))),
     );
+  }
+
+  /// 同步结果的人类可读文案。判定用 [RecipePackSyncResult.status]，不按文案判断。
+  static String _syncMessage(RecipePackSyncResult result) {
+    switch (result.status) {
+      case RecipePackSyncStatus.updated:
+        return '已更新到内容包 ${result.version}';
+      case RecipePackSyncStatus.upToDate:
+        return '已经是最新版本（${result.version ?? '未知'}）';
+      case RecipePackSyncStatus.noRelease:
+        return '服务端还没有发布内容包';
+      case RecipePackSyncStatus.minAppVersionTooHigh:
+        return '内容包 ${result.version ?? ''} 需要更高版本的 App';
+      case RecipePackSyncStatus.failed:
+        return '更新失败：${result.message}';
+    }
   }
 
   Widget _bundleCard(BuildContext context) {
