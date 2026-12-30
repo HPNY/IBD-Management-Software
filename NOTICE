@@ -7,3 +7,25 @@ Public License version 3 is incorporated by reference as section 0 of
 the LICENSE file states; obtain a copy of the GNU GPL v3 from
 https://www.gnu.org/licenses/gpl-3.0.html when distributing this
 software.
+
+-------------------------------------------------------------------------------
+
+THIRD-PARTY CONTENT (not covered by the LGPL above)
+
+`apps/mobile/assets/recipe/` contains an offline recipe dictionary derived from
+the public "Gut-Friendly Recipes" collection published by the Crohn's & Colitis
+Foundation (https://www.crohnscolitisfoundation.org/gutfriendlyrecipes-list),
+fetched on 2026-12-28 and machine-translated into Simplified Chinese.
+
+  * The project's **code** is LGPL-3.0-or-later (see above).
+  * The **recipe content** is NOT covered by that license. It is included for
+    personal, non-commercial study and reference only.
+  * This project is not affiliated with, endorsed by, or sponsored by the
+    Crohn's & Colitis Foundation.
+  * Per-recipe attribution (source name, provider, original URL) is preserved
+    in the content pack and shown on each recipe's detail page in the app.
+
+The content pack is built by `gutfriendly-recipes/build_bundle.py`; the bundle
+contract (fields, checksums, provenance, known data defects) is documented in
+`docs/recipe-library/M27-内容包契约-v1.md`.
+

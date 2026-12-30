@@ -71,7 +71,7 @@ cd apps/mobile && flutter test test/recipe_
 - **图片不进包**（C-03）：按需下载缓存，上限 150 MB，LRU 淘汰；失败降级占位图，不阻塞文字。
 - **「查看官网原文」需要 `url_launcher`**：打开失败会退回复制并如实说明。
 - **更新提示的机制已建好但默认不报更新**：本项目没有内容分发服务端，`NoopRecipeUpdateChecker` 永远返回 null（不编造提示）。接增量包服务时替换 checker 即可。
-- **内容包随 App 发版**：没有在线增量包；`build_bundle.py --content-mode excerpt` 可切授权模式（受 C-04 法务结论约束，当前 full）。
+- **内容包随 App 发版**：没有在线增量包；`build_bundle.py --content-mode excerpt` 可切授权模式。**2026-12-30 裁定：本项目为非商用个人/开源项目，`content_mode` 保持 `full`**（C-04 不作为阻塞项）；来源署名见仓库根 `NOTICE`。
 
 ## 口径已定（2026-12-28 用户裁定，均已落地）
 
