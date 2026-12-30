@@ -40,6 +40,23 @@ export type { ProcessedPdfKindCode, ProcessedPdfStatusCode } from "./processed-p
 export { PatientEntity } from "./patient.entity";
 export { ParseSkillEntity, ParseSkillVersionEntity } from "./parse-skill.entity";
 export { PSYCH_SCORE_MAX, PsychCheckEntity, WORK_AFFECTED_DAYS_MAX } from "./psych-check.entity";
+export {
+  RECIPE_CONTENT_STATUSES,
+  RECIPE_LABEL_POLARITIES,
+  RECIPE_SUBMISSION_STATUSES,
+  RecipeContentLabelCategoryEntity,
+  RecipeContentLabelEntity,
+  RecipeContentNutrientDictEntity,
+  RecipeContentRecipeEntity,
+  RecipeContentReleaseEntity,
+  RecipeSubmissionEntity,
+} from "./recipe-content.entity";
+export type {
+  RecipeContentStatusCode,
+  RecipeLabelPolarityCode,
+  RecipePayload,
+  RecipeSubmissionStatusCode,
+} from "./recipe-content.entity";
 export { RefreshTokenEntity } from "./refresh-token.entity";
 export { ReminderRuleEntity } from "./reminder-rule.entity";
 export { SkillRatingEntity } from "./skill-rating.entity";
@@ -71,6 +88,14 @@ import { ProcessedPdfLogEntity } from "./processed-pdf-log.entity";
 import { PatientEntity } from "./patient.entity";
 import { ParseSkillEntity, ParseSkillVersionEntity } from "./parse-skill.entity";
 import { PsychCheckEntity } from "./psych-check.entity";
+import {
+  RecipeContentLabelCategoryEntity,
+  RecipeContentLabelEntity,
+  RecipeContentNutrientDictEntity,
+  RecipeContentRecipeEntity,
+  RecipeContentReleaseEntity,
+  RecipeSubmissionEntity,
+} from "./recipe-content.entity";
 import { RefreshTokenEntity } from "./refresh-token.entity";
 import { ReminderRuleEntity } from "./reminder-rule.entity";
 import { SkillRatingEntity } from "./skill-rating.entity";
@@ -112,4 +137,10 @@ export const entities = [
   ImmunizationEntity,
   NutritionRecordEntity,
   PsychCheckEntity,
+  RecipeContentRecipeEntity,
+  RecipeContentLabelCategoryEntity,
+  RecipeContentLabelEntity,
+  RecipeContentNutrientDictEntity,
+  RecipeContentReleaseEntity,
+  RecipeSubmissionEntity,
 ];

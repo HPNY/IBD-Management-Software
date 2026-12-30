@@ -72,6 +72,12 @@ jobs:
       - name: Smoke push copy (privacy)
         run: pnpm --filter @ibd/api smoke:push-copy
 
+      # M-28：食谱内容服务端化。重点验「发布快照的校验和自洽」——
+      # 从库里取出的三份原文重算 SHA-256 必须等于发布时记录的值，
+      # 否则 App 端按下载内容算出的校验和必然对不上。
+      - name: Smoke recipe content (M-28)
+        run: pnpm --filter @ibd/api smoke:recipe-content
+
   lint:
     name: Lint (eslint + format + secrets)
     runs-on: ubuntu-latest

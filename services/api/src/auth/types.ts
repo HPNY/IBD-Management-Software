@@ -12,7 +12,9 @@ export interface JwtUser {
     | "drug_review"
     | "geo_community"
     | "doctor"
-    | "doctor_grant";
+    | "doctor_grant"
+    /** M-28：食谱内容管理端写权限（与 full / community 并列，可单独收回）。 */
+    | "content";
   appUserId?: string;
   /** 医生端（M1） */
   role?: string;
