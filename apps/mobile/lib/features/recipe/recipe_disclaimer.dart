@@ -15,8 +15,7 @@ import '../../core/ui/theme.dart';
 const String kRecipeListDisclaimer = '食谱内容仅供参考，不能替代医嘱。';
 
 /// 详情页底部常驻——**唯一强制载体**（需求 6.1）。
-const String kRecipeDetailDisclaimer =
-    '食谱内容仅供参考，不能替代医嘱；标签来自内容方标注，请以实际配料为准。';
+const String kRecipeDetailDisclaimer = '食谱内容仅供参考，不能替代医嘱；标签来自内容方标注，请以实际配料为准。';
 
 /// 详情页营养区补充（需求 6.1）。
 const String kRecipeNutrientDisclaimer = '为每份含量，个体需求不同，请遵医嘱。';

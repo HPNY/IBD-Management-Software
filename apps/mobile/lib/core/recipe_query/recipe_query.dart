@@ -147,8 +147,7 @@ class RecipeQueryDoc {
   bool get hasNoDuration => totalMinutes == null;
 
   /// 需求 5.6 / 数据缺陷 DF-12：超过 1 天显示「超过 1 天」。
-  bool get durationAboveOneDay =>
-      totalMinutes != null && totalMinutes! > 1440;
+  bool get durationAboveOneDay => totalMinutes != null && totalMinutes! > 1440;
 
   /// 需求 5.6：份数超过 12 时照录并标注「共 N 份」，避免被误读为单人份。
   bool get servingsAboveTwelve => servings != null && servings! > 12;
@@ -328,7 +327,8 @@ RecipeFilterRelaxation? bestRecipeFilterRelaxation(
   RecipeFilterSelection selection, {
   bool globalOr = false,
 }) {
-  for (final item in recipeFilterRelaxations(docs, selection, globalOr: globalOr)) {
+  for (final item
+      in recipeFilterRelaxations(docs, selection, globalOr: globalOr)) {
     if (item.isUsable) return item;
   }
   return null;
@@ -346,7 +346,8 @@ RecipeFilterRelaxation? suggestRecipeFilterRelaxation(
 }) {
   final current = countRecipeFilter(docs, selection, globalOr: globalOr);
   if (current >= threshold) return null;
-  for (final item in recipeFilterRelaxations(docs, selection, globalOr: globalOr)) {
+  for (final item
+      in recipeFilterRelaxations(docs, selection, globalOr: globalOr)) {
     if (item.isUsable) return item;
   }
   return null;
@@ -357,16 +358,76 @@ RecipeFilterRelaxation? suggestRecipeFilterRelaxation(
 /// 需求 5.5 要求「英文不区分大小写」；此处进一步让不带重音的输入
 /// （如 `aji`）也能命中 `Ají`，属于子串匹配的宽松化，不改变中文口径。
 const Map<String, String> _kLatinFold = <String, String>{
-  'á': 'a', 'à': 'a', 'â': 'a', 'ä': 'a', 'ã': 'a', 'å': 'a', 'ā': 'a',
-  'ă': 'a', 'ą': 'a', 'é': 'e', 'è': 'e', 'ê': 'e', 'ë': 'e', 'ē': 'e',
-  'ĕ': 'e', 'ė': 'e', 'ę': 'e', 'ě': 'e', 'í': 'i', 'ì': 'i', 'î': 'i',
-  'ï': 'i', 'ī': 'i', 'ĭ': 'i', 'į': 'i', 'ı': 'i', 'ó': 'o', 'ò': 'o',
-  'ô': 'o', 'ö': 'o', 'õ': 'o', 'ø': 'o', 'ō': 'o', 'ŏ': 'o', 'ő': 'o',
-  'ú': 'u', 'ù': 'u', 'û': 'u', 'ü': 'u', 'ū': 'u', 'ŭ': 'u', 'ů': 'u',
-  'ű': 'u', 'ų': 'u', 'ñ': 'n', 'ń': 'n', 'ň': 'n', 'ç': 'c', 'ć': 'c',
-  'č': 'c', 'š': 's', 'ś': 's', 'ş': 's', 'ž': 'z', 'ź': 'z', 'ż': 'z',
-  'ý': 'y', 'ÿ': 'y', 'ğ': 'g', 'ĝ': 'g', 'ł': 'l', 'ľ': 'l', 'ŕ': 'r',
-  'ř': 'r', 'ť': 't', 'ţ': 't', 'ď': 'd', 'đ': 'd', 'æ': 'ae', 'œ': 'oe',
+  'á': 'a',
+  'à': 'a',
+  'â': 'a',
+  'ä': 'a',
+  'ã': 'a',
+  'å': 'a',
+  'ā': 'a',
+  'ă': 'a',
+  'ą': 'a',
+  'é': 'e',
+  'è': 'e',
+  'ê': 'e',
+  'ë': 'e',
+  'ē': 'e',
+  'ĕ': 'e',
+  'ė': 'e',
+  'ę': 'e',
+  'ě': 'e',
+  'í': 'i',
+  'ì': 'i',
+  'î': 'i',
+  'ï': 'i',
+  'ī': 'i',
+  'ĭ': 'i',
+  'į': 'i',
+  'ı': 'i',
+  'ó': 'o',
+  'ò': 'o',
+  'ô': 'o',
+  'ö': 'o',
+  'õ': 'o',
+  'ø': 'o',
+  'ō': 'o',
+  'ŏ': 'o',
+  'ő': 'o',
+  'ú': 'u',
+  'ù': 'u',
+  'û': 'u',
+  'ü': 'u',
+  'ū': 'u',
+  'ŭ': 'u',
+  'ů': 'u',
+  'ű': 'u',
+  'ų': 'u',
+  'ñ': 'n',
+  'ń': 'n',
+  'ň': 'n',
+  'ç': 'c',
+  'ć': 'c',
+  'č': 'c',
+  'š': 's',
+  'ś': 's',
+  'ş': 's',
+  'ž': 'z',
+  'ź': 'z',
+  'ż': 'z',
+  'ý': 'y',
+  'ÿ': 'y',
+  'ğ': 'g',
+  'ĝ': 'g',
+  'ł': 'l',
+  'ľ': 'l',
+  'ŕ': 'r',
+  'ř': 'r',
+  'ť': 't',
+  'ţ': 't',
+  'ď': 'd',
+  'đ': 'd',
+  'æ': 'ae',
+  'œ': 'oe',
   'ß': 'ss',
 };
 
@@ -414,10 +475,10 @@ class RecipeSearchHit {
   /// 「匹配配料：某某、某某 等」；名称已命中时不返回标注。
   String? get matchLabel {
     if (!ingredientOnly) return null;
-    final shown = ingredientMatches
-        .take(kRecipeSearchMatchLabelLimit)
-        .join('、');
-    final more = ingredientMatches.length > kRecipeSearchMatchLabelLimit ? ' 等' : '';
+    final shown =
+        ingredientMatches.take(kRecipeSearchMatchLabelLimit).join('、');
+    final more =
+        ingredientMatches.length > kRecipeSearchMatchLabelLimit ? ' 等' : '';
     return '匹配配料：$shown$more';
   }
 }
@@ -471,8 +532,9 @@ List<RecipeSearchHit> searchRecipes(
     final hit = RecipeSearchHit(
       doc: doc,
       nameMatched: nameMatched,
-      ingredientMatches:
-          nameMatched ? const <String>[] : List<String>.unmodifiable(ingredientHits),
+      ingredientMatches: nameMatched
+          ? const <String>[]
+          : List<String>.unmodifiable(ingredientHits),
     );
     (nameMatched ? nameFirst : ingredientOnly).add(hit);
   }
@@ -487,10 +549,10 @@ List<RecipeQueryDoc> recommendedRecipes(
 }) {
   if (docs.isEmpty || limit <= 0) return const <RecipeQueryDoc>[];
   final sorted = <RecipeQueryDoc>[...docs]..sort((a, b) {
-    final byLabels = b.labelCount.compareTo(a.labelCount);
-    if (byLabels != 0) return byLabels;
-    return a.nameZh.compareTo(b.nameZh);
-  });
+      final byLabels = b.labelCount.compareTo(a.labelCount);
+      if (byLabels != 0) return byLabels;
+      return a.nameZh.compareTo(b.nameZh);
+    });
   return sorted.take(limit).toList(growable: false);
 }
 

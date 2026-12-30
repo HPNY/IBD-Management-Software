@@ -20,6 +20,10 @@ const IGNORES = [
   "**/.pnpm/**",
   ".worktrees/**", // git worktree 副本，不是本工作区源码
   "**/var/**", // 本地临时/审阅产物（含 var/scratch 复现脚本）
+  // M-27 食谱内容管线：Python 为主，里面的 .js 是**独立抓取脚本**（CommonJS +
+  // require()，跑在 headless 浏览器里），不是 App/服务的 TS/JS 代码，不该按
+  // @typescript-eslint 的规则审（否则 10 个 no-require-imports error）。
+  "gutfriendly-recipes/**",
   "apps/mobile/**", // Flutter/Dart，由 flutter analyze 负责
   "services/parse-worker/**", // Python，由 python 单测负责
   "**/*.d.ts", // 生成物（api-client schema.d.ts 等）

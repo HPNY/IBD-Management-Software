@@ -229,8 +229,7 @@ RecipeImageStorageException _classifyIoError(
   String path,
 ) {
   final errno = error.osError?.errorCode;
-  final text =
-      '${error.message} ${error.osError?.message}'.toLowerCase();
+  final text = '${error.message} ${error.osError?.message}'.toLowerCase();
   final isFull = (errno != null && _kStorageFullErrnos.contains(errno)) ||
       text.contains('no space left') ||
       text.contains('disk full') ||

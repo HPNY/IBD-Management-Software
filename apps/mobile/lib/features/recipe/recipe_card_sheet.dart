@@ -11,7 +11,8 @@ import '../../core/recipe_query/recipe_models.dart';
 import '../../core/ui/theme.dart';
 import 'recipe_card.dart';
 
-typedef RecipeShareCallback = Future<void> Function(String text, String subject);
+typedef RecipeShareCallback = Future<void> Function(
+    String text, String subject);
 
 /// 打开食谱卡抽屉。
 Future<void> showRecipeCardSheet({

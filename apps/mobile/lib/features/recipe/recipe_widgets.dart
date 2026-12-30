@@ -101,8 +101,8 @@ class _RecipeImageState extends State<RecipeImage> {
     if (url == null || url.trim().isEmpty) return;
     try {
       final injected = widget.cache;
-      final cache = injected ??
-          await (_sharedCache ??= createRecipeImageCache());
+      final cache =
+          injected ?? await (_sharedCache ??= createRecipeImageCache());
       final result = await cache.ensure(url);
       if (!mounted) return;
       if (result.needsCacheCleanup && !_storageFullNotified) {
@@ -174,7 +174,10 @@ class _RecipeImageState extends State<RecipeImage> {
     return Stack(
       fit: StackFit.expand,
       children: <Widget>[
-        Container(color: context.ibd.brandSoft, alignment: Alignment.center, child: icon),
+        Container(
+            color: context.ibd.brandSoft,
+            alignment: Alignment.center,
+            child: icon),
         Positioned(
           right: 2,
           bottom: 2,
@@ -406,8 +409,7 @@ class RecipeCard extends StatelessWidget {
                     spacing: 4,
                     runSpacing: 4,
                     children: [
-                      for (final label in shown)
-                        _MiniTag(text: label.zh),
+                      for (final label in shown) _MiniTag(text: label.zh),
                       if (overflow > 0) _MiniTag(text: '+$overflow'),
                     ],
                   ),

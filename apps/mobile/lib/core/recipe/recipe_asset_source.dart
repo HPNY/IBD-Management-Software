@@ -39,9 +39,8 @@ class RecipeAssetSource {
   Future<Uint8List> read(String fileName) async {
     final bundle = _bundle;
     if (bundle != null) {
-      final key = _assetDirectory.isEmpty
-          ? fileName
-          : '$_assetDirectory/$fileName';
+      final key =
+          _assetDirectory.isEmpty ? fileName : '$_assetDirectory/$fileName';
       try {
         final data = await bundle.load(key);
         return data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
@@ -128,8 +127,7 @@ class RecipeAssetSource {
 class _DigestCollector implements Sink<Digest> {
   Digest? _digest;
 
-  Digest get digest =>
-      _digest ?? (throw StateError('哈希尚未产生输出（未 close）'));
+  Digest get digest => _digest ?? (throw StateError('哈希尚未产生输出（未 close）'));
 
   @override
   void add(Digest data) => _digest = data;

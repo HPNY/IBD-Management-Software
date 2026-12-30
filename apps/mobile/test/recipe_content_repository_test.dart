@@ -29,10 +29,11 @@ void main() {
     fixture = await RecipeContentFixture.create();
     db = await openContentTestDb('recipe_repo');
     rawRecipes = fixture.recipes();
-    rawLabels = jsonDecode(
-        fixture.file('labels.json').readAsStringSync()) as Map<String, dynamic>;
-    rawNutrients = jsonDecode(fixture.file('nutrients_zh.json').readAsStringSync())
+    rawLabels = jsonDecode(fixture.file('labels.json').readAsStringSync())
         as Map<String, dynamic>;
+    rawNutrients =
+        jsonDecode(fixture.file('nutrients_zh.json').readAsStringSync())
+            as Map<String, dynamic>;
 
     // 先用真实内容包把库填满（加载器本身有独立测试覆盖）。
     loader = RecipeContentLoader(
@@ -57,7 +58,8 @@ void main() {
   // 评审 S3：原断言拿 manifest 版本与 labels.json 版本比对，而两者同值，
   // 无法区分「仓储读的是 content_bundle 还是 labels.json」。这里把 manifest
   // 版本改成唯一值再重导：若仓储读的是 labels.json，就会拿回旧值。
-  test('activeBundleVersion 来自 manifest 的 content_bundle，不是 labels.json', () async {
+  test('activeBundleVersion 来自 manifest 的 content_bundle，不是 labels.json',
+      () async {
     fixture.editManifest((m) => m['version'] = '9999.01.01');
     final again = await loader.load();
     expect(again.status, RecipeContentStatus.ready);
@@ -74,7 +76,9 @@ void main() {
     // 顺序 = 内容包顺序（name_zh 升序、同名按 id）。
     expect(
       docs.map((doc) => doc.id).toList(),
-      rawRecipes.map((raw) => '${(raw as Map<String, dynamic>)['id']}').toList(),
+      rawRecipes
+          .map((raw) => '${(raw as Map<String, dynamic>)['id']}')
+          .toList(),
     );
 
     // 抽 25 道逐条比对：标签集合、标签数、中英配料文本。
@@ -120,9 +124,8 @@ void main() {
     };
     final filtered = applyRecipeFilter(docs, selection);
     final expected = rawRecipes
-        .where((raw) =>
-            ((raw as Map<String, dynamic>)['label_ids'] as List)
-                .contains('is_breakfast'))
+        .where((raw) => ((raw as Map<String, dynamic>)['label_ids'] as List)
+            .contains('is_breakfast'))
         .length;
     expect(filtered, hasLength(expected));
     expect(countRecipeFilter(docs, selection), expected);
@@ -135,9 +138,8 @@ void main() {
     expect(
       countRecipeFilter(docs, orSelection),
       rawRecipes
-          .where((raw) =>
-              ((raw as Map<String, dynamic>)['label_ids'] as List)
-                  .any((t) => t == 'is_breakfast' || t == 'is_lunch'))
+          .where((raw) => ((raw as Map<String, dynamic>)['label_ids'] as List)
+              .any((t) => t == 'is_breakfast' || t == 'is_lunch'))
           .length,
     );
 
@@ -163,7 +165,8 @@ void main() {
     expect(
       book.categories.map((c) => c.id).toList(),
       (rawLabels['categories'] as List)
-          .map((c) => '${(c as Map)['id']}').toList(),
+          .map((c) => '${(c as Map)['id']}')
+          .toList(),
     );
     // 类按 sort_order 升序（10/20/30/40/50/60）。
     final orders = book.categories.map((c) => c.sortOrder).toList();
@@ -264,8 +267,10 @@ void main() {
     final detail = await repository.loadRecipeDetail('${raw['id']}');
 
     expect(detail, isNotNull);
-    expect(detail!.conflictFlags, hasLength((raw['conflict_flags'] as List).length));
-    final rawFlag = (raw['conflict_flags'] as List).first as Map<String, dynamic>;
+    expect(detail!.conflictFlags,
+        hasLength((raw['conflict_flags'] as List).length));
+    final rawFlag =
+        (raw['conflict_flags'] as List).first as Map<String, dynamic>;
     final flag = detail.conflictFlags.first;
     expect(flag.tagId, rawFlag['tag_id']);
     expect(flag.level, rawFlag['level']);
@@ -356,7 +361,6 @@ void main() {
     // 角标解析成对象数组（模型直接可用）。
     expect(view['conflict_flags'], isA<List<dynamic>>());
   });
-
 
   // 真机集成测试 V5 抓到过：仓储的 loadRecipeQueryDocs 曾漏映射
   // imageUrl / totalMinutes / servings / hasConflict，导致列表一张图都不显示、

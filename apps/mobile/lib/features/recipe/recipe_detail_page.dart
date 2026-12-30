@@ -41,7 +41,8 @@ class RecipeDetailData {
   final List<RecipeRelatedHit> related;
 }
 
-typedef RecipeDetailLoader = Future<RecipeDetailData?> Function(String recipeId);
+typedef RecipeDetailLoader = Future<RecipeDetailData?> Function(
+    String recipeId);
 
 /// 生产用的数据装载。
 Future<RecipeDetailData?> loadRecipeDetailData(String recipeId) async {
@@ -106,6 +107,7 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
       ),
     );
   }
+
   RecipeDetailData? _data;
   Object? _error;
   bool _loading = true;
@@ -304,8 +306,7 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
 
   /// 冲突说明：点开可见具体是哪一项标签与哪种配料（需求 5.8 主流程第 3 条）。
   Widget _conflictCard(BuildContext context, RecipeDetail detail) {
-    final hasAllergen =
-        detail.conflictFlags.any((flag) => flag.isAllergen);
+    final hasAllergen = detail.conflictFlags.any((flag) => flag.isAllergen);
     final tone = hasAllergen ? context.ibd.danger : context.ibd.warning;
     return Container(
       padding: const EdgeInsets.all(12),
@@ -404,8 +405,7 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
                 spacing: 6,
                 runSpacing: 6,
                 children: [
-                  for (final label in shown)
-                    _labelPill(context, label),
+                  for (final label in shown) _labelPill(context, label),
                   if (overflow > 0)
                     TextButton(
                       onPressed: () => setState(() {
@@ -428,8 +428,7 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
   }
 
   Widget _labelPill(BuildContext context, RecipeLabelEntry label) {
-    final tone =
-        label.isExclusion ? context.ibd.warning : context.ibd.brandInk;
+    final tone = label.isExclusion ? context.ibd.warning : context.ibd.brandInk;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
@@ -484,8 +483,7 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
   }
 
   /// 配料整行：原文已含数量时不重复前置（逻辑见 RecipeIngredient.displayLine）。
-  String _ingredientLine(RecipeIngredient ingredient) =>
-      ingredient.displayLine;
+  String _ingredientLine(RecipeIngredient ingredient) => ingredient.displayLine;
 
   Widget _stepsSection(BuildContext context, RecipeDetail detail) {
     if (detail.steps.isEmpty) return const SizedBox.shrink();

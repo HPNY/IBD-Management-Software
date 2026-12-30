@@ -348,7 +348,8 @@ class RecipeContentLoader {
         bundleVersion: installed.version,
         recipeCount: installed.recipeCount,
         fellBackToPreviousVersion: true,
-        message: '${failure.message}；已保留上一版本 ${installed.version ?? '（版本未知）'} 只读可用',
+        message:
+            '${failure.message}；已保留上一版本 ${installed.version ?? '（版本未知）'} 只读可用',
       );
     }
 

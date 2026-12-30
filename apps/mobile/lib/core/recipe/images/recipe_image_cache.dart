@@ -35,8 +35,7 @@ const String kRecipeImageCacheDirName = 'recipe_images';
 ///
 /// 清理与 LRU 淘汰**只**动匹配该模式的文件：即使缓存目录里混进了别的文件
 /// （比如误放的文本），也永远不会被本模块删除。
-final RegExp _kOwnFileName =
-    RegExp(r'^[0-9a-f]{40}\.[a-z0-9]{1,5}(\.tmp)?$');
+final RegExp _kOwnFileName = RegExp(r'^[0-9a-f]{40}\.[a-z0-9]{1,5}(\.tmp)?$');
 
 /// [name] 是否由本模块派生（清理与淘汰只动这类文件）。
 bool isRecipeImageCacheFileName(String name) => _kOwnFileName.hasMatch(name);
@@ -516,9 +515,7 @@ class RecipeImageCache {
     var total = _totalOf(entries);
     if (total <= maxCacheBytes) return false;
 
-    final victims = entries
-        .where((entry) => entry.path != protectPath)
-        .toList()
+    final victims = entries.where((entry) => entry.path != protectPath).toList()
       ..sort(_byLastUsed);
     for (final victim in victims) {
       if (total <= maxCacheBytes) break;

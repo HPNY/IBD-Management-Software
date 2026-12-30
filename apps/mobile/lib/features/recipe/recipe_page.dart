@@ -133,8 +133,7 @@ class _RecipePageState extends State<RecipePage> {
       _error = null;
     });
     try {
-      final data =
-          await (widget.loadData?.call() ?? loadRecipePageData());
+      final data = await (widget.loadData?.call() ?? loadRecipePageData());
       if (!mounted) return;
       setState(() {
         _data = data;
@@ -171,7 +170,8 @@ class _RecipePageState extends State<RecipePage> {
   /// `_matchLabels`，等于每张卡都重跑一遍全量搜索。535 道 + 搜索词下单次搜索
   /// 实测 10–14 ms，一帧建 10 张卡就是 100–140 ms（桌面数字），手机端必然掉帧。
   /// 现在每次 build 只算一次，`itemBuilder` 只查表。
-  ({List<RecipeQueryDoc> docs, Map<String, String> matchLabels}) _computeView() {
+  ({List<RecipeQueryDoc> docs, Map<String, String> matchLabels})
+      _computeView() {
     final filtered = _filtered;
     if (_query.trim().isEmpty) {
       return (docs: _sorted(filtered), matchLabels: const <String, String>{});
@@ -231,6 +231,7 @@ class _RecipePageState extends State<RecipePage> {
       _globalOr = result.globalOr;
     });
   }
+
   Future<void> _openFilter() async {
     final labelBook = _labelBook;
     if (labelBook == null) return;

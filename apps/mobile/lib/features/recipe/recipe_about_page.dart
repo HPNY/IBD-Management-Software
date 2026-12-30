@@ -128,13 +128,12 @@ class _RecipeAboutPageState extends State<RecipeAboutPage> {
     setState(() => _loading = true);
     final manifest =
         await (widget.loadManifest?.call() ?? loadRecipeManifest());
-    final distributions = await (widget.loadDistributions?.call() ??
-        loadRecipeDistributions());
+    final distributions =
+        await (widget.loadDistributions?.call() ?? loadRecipeDistributions());
     // 需求 5.1 主流程第 5 条：有新内容包时提示更新（需用户同意，默认仅 Wi-Fi）。
     RecipeBundleUpdate? update;
     try {
-      final checker = widget.updateChecker ??
-          const NoopRecipeUpdateChecker();
+      final checker = widget.updateChecker ?? const NoopRecipeUpdateChecker();
       final found = await checker.check(manifest?.version ?? '');
       if (found != null &&
           isRecipeUpdateNewer(found, manifest?.version ?? '')) {
@@ -147,8 +146,7 @@ class _RecipeAboutPageState extends State<RecipeAboutPage> {
     final result = RecipeLibrary.instance.lastResult;
     RecipeImageCacheStats? stats;
     try {
-      final cache =
-          widget.imageCache ?? await createRecipeImageCache();
+      final cache = widget.imageCache ?? await createRecipeImageCache();
       stats = await cache.stats();
     } catch (_) {
       stats = null;
@@ -192,8 +190,7 @@ class _RecipeAboutPageState extends State<RecipeAboutPage> {
   Future<void> _clearImageCache() async {
     setState(() => _clearing = true);
     try {
-      final cache =
-          widget.imageCache ?? await createRecipeImageCache();
+      final cache = widget.imageCache ?? await createRecipeImageCache();
       final result = await cache.clearCache();
       if (!mounted) return;
       // 评审 S3：failedFiles > 0 时不能说「已清理」。
@@ -328,6 +325,7 @@ class _RecipeAboutPageState extends State<RecipeAboutPage> {
       const SnackBar(content: Text('增量包下载服务尚未配置，请通过 App 商店更新到新版本')),
     );
   }
+
   Widget _bundleCard(BuildContext context) {
     final manifest = _manifest;
     final result = _loadResult;
@@ -339,11 +337,15 @@ class _RecipeAboutPageState extends State<RecipeAboutPage> {
         _row(context, '版本', manifest?.version ?? '未知'),
         _row(context, '食谱数',
             manifest == null ? '未知' : '${manifest.recipeCount} 道'),
-        _row(context, '标签数',
+        _row(
+            context,
+            '标签数',
             manifest == null
                 ? '未知'
                 : '${manifest.labelCount} 项 / ${manifest.labelCategoryCount} 类'),
-        _row(context, '授权模式',
+        _row(
+            context,
+            '授权模式',
             manifest?.contentMode == 'excerpt'
                 ? '仅配料摘要（excerpt）'
                 : '内置全文（full）'),
@@ -356,8 +358,7 @@ class _RecipeAboutPageState extends State<RecipeAboutPage> {
           const SizedBox(height: 10),
           IbdInlineError(
             message: '内容包校验未通过，当前不可读。',
-            retryLabel:
-                _repairing ? '正在重新导入…' : '重新导入内置内容包',
+            retryLabel: _repairing ? '正在重新导入…' : '重新导入内置内容包',
             onRetry: _repair,
           ),
         ],
@@ -489,6 +490,7 @@ class _RecipeAboutPageState extends State<RecipeAboutPage> {
       ),
     ];
   }
+
   Widget _row(BuildContext context, String label, String value) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),

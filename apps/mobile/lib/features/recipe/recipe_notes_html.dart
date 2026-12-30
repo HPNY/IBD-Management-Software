@@ -113,15 +113,13 @@ List<InlineSpan> renderRecipeNotesHtml(
         // 先按**旧样式**落盘标签前的文字，再改深度；
         // 否则「普通<b>加粗</b>」会整段变成加粗。
         flush();
-        boldDepth = closing
-            ? (boldDepth > 0 ? boldDepth - 1 : 0)
-            : boldDepth + 1;
+        boldDepth =
+            closing ? (boldDepth > 0 ? boldDepth - 1 : 0) : boldDepth + 1;
       case 'i':
       case 'em':
         flush();
-        italicDepth = closing
-            ? (italicDepth > 0 ? italicDepth - 1 : 0)
-            : italicDepth + 1;
+        italicDepth =
+            closing ? (italicDepth > 0 ? italicDepth - 1 : 0) : italicDepth + 1;
       case 'br':
         newline();
       case 'p':
@@ -168,8 +166,7 @@ String stripRecipeNotesHtml(String raw) {
   return buffer.toString().trim();
 }
 
-final RegExp _kEntity =
-    RegExp(r'&(#x?[0-9a-fA-F]+|[a-zA-Z]+);');
+final RegExp _kEntity = RegExp(r'&(#x?[0-9a-fA-F]+|[a-zA-Z]+);');
 
 /// 解码常见 HTML 实体；未识别的保持原样。
 String _decodeEntities(String input) {

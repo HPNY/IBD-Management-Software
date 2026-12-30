@@ -107,7 +107,10 @@ class RecipeIngredient {
   /// 直接展示 [displayText] 这一整行原文——既满足「如实展示原文」，
   /// 又不会把 `<unit>` 这种占位符显示给用户。
   bool get hasUsableAmount =>
-      quantity != null && quantity! > 0 && unit != null && unit != kPlaceholderUnit;
+      quantity != null &&
+      quantity! > 0 &&
+      unit != null &&
+      unit != kPlaceholderUnit;
 
   /// 详情页/打印卡用的一整行展示文本。
   ///
@@ -345,12 +348,10 @@ class RecipeDetail {
   }
 
   /// 份数是否超过 12（需求 5.6：照录并标注「共 N 份」，避免被误读为单人份）。
-  bool get servingsAboveTwelve =>
-      servings != null && servings! > 12;
+  bool get servingsAboveTwelve => servings != null && servings! > 12;
 
   /// 总时长是否超过 1 天（需求 5.6：显示「超过 1 天」）。
-  bool get durationAboveOneDay =>
-      totalMinutes != null && totalMinutes! > 1440;
+  bool get durationAboveOneDay => totalMinutes != null && totalMinutes! > 1440;
 }
 
 /// 一个标签分类（6 类）。
@@ -578,12 +579,16 @@ class RecipeNutrientBook {
   final String per;
 
   /// 默认展示的 12 项。
-  List<RecipeNutrientItem> get defaultItems =>
-      <RecipeNutrientItem>[for (final item in items) if (item.isDefault) item];
+  List<RecipeNutrientItem> get defaultItems => <RecipeNutrientItem>[
+        for (final item in items)
+          if (item.isDefault) item
+      ];
 
   /// 折叠进「更多营养」的其余项。
-  List<RecipeNutrientItem> get foldedItems =>
-      <RecipeNutrientItem>[for (final item in items) if (!item.isDefault) item];
+  List<RecipeNutrientItem> get foldedItems => <RecipeNutrientItem>[
+        for (final item in items)
+          if (!item.isDefault) item
+      ];
 
   RecipeNutrientItem? byKey(String key) {
     for (final item in items) {

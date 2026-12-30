@@ -233,8 +233,7 @@ class _RecipeBrowsePageState extends State<RecipeBrowsePage> {
                           label: label.isEmpty
                               ? '${label.zh}（暂无可查食谱）'
                               : '${label.zh} · ${label.recipeCount}',
-                          selected:
-                              _isSelected(category.id, label.tagId),
+                          selected: _isSelected(category.id, label.tagId),
                           onTap: label.isEmpty
                               ? _noop
                               : () => _toggle(category.id, label.tagId),

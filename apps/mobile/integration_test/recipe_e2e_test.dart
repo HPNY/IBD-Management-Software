@@ -136,8 +136,7 @@ void main() {
     expect(url, isNotNull);
 
     final first = await cache.ensure(url);
-    expect(first.isReady, isTrue,
-        reason: '首次下载失败：${first.failure.name}');
+    expect(first.isReady, isTrue, reason: '首次下载失败：${first.failure.name}');
     expect(first.fromCache, isFalse);
 
     final second = await cache.ensure(url);

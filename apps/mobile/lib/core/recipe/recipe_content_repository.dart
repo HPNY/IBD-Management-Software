@@ -117,8 +117,7 @@ class RecipeContentRepository {
     final docs = <RecipeQueryDoc>[];
     for (final row in recipeRows) {
       final id = '${row['id']}';
-      final ingredients =
-          ingredientsByRecipe[id] ?? const <_IngredientTexts>[];
+      final ingredients = ingredientsByRecipe[id] ?? const <_IngredientTexts>[];
       docs.add(
         RecipeQueryDoc(
           id: id,
@@ -340,6 +339,7 @@ class RecipeContentRepository {
   /// 提供方分布（需求 6.2）。
   Future<List<RecipeSourceCount>> loadProviderDistribution() =>
       _groupedCounts('provider');
+
   /// 某道食谱的标签 ID：分类顺序 → 类内顺序 → tag_id（详情页标签片的展示顺序）。
   Future<List<String>> _orderedTags(Database db, String recipeId) async {
     final rows = await db.rawQuery(

@@ -77,8 +77,7 @@ class RecipeImageFetchResult {
   final String? detail;
 
   /// 是否拿到可用字节。
-  bool get ok =>
-      failure == RecipeImageFetchFailure.none && bytes != null;
+  bool get ok => failure == RecipeImageFetchFailure.none && bytes != null;
 }
 
 /// 网络抓取 seam：测试注入假实现，全程不联网。
