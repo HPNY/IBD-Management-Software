@@ -184,7 +184,9 @@ function RecipeContentBody({ client }: { client: IbdApiClient }) {
         setMsg(`已保存：${editing.payload.name_zh}`);
       } else {
         // 新增由服务端分配 content_id 并落为 draft（契约 §4.2）。
-        const created = toRecipeContentItem(await client.recipeContentCreateRecipe(editing.payload));
+        const created = toRecipeContentItem(
+          await client.recipeContentCreateRecipe(editing.payload),
+        );
         setMsg(`已新增：${created.payload.name_zh}（content_id ${created.contentId}，状态草稿）`);
       }
       setEditing(null);
@@ -271,16 +273,10 @@ function RecipeContentBody({ client }: { client: IbdApiClient }) {
   return (
     <div>
       <div className="row">
-        <span
-          className={tab === "recipes" ? "chip on" : "chip"}
-          onClick={() => setTab("recipes")}
-        >
+        <span className={tab === "recipes" ? "chip on" : "chip"} onClick={() => setTab("recipes")}>
           食谱内容
         </span>
-        <span
-          className={tab === "labels" ? "chip on" : "chip"}
-          onClick={() => setTab("labels")}
-        >
+        <span className={tab === "labels" ? "chip on" : "chip"} onClick={() => setTab("labels")}>
           标签字典
         </span>
       </div>
@@ -322,7 +318,12 @@ function RecipeContentBody({ client }: { client: IbdApiClient }) {
               </button>
             </div>
             <div className="row">
-              <button type="button" className="ghost" onClick={() => void exportJson()} disabled={busy}>
+              <button
+                type="button"
+                className="ghost"
+                onClick={() => void exportJson()}
+                disabled={busy}
+              >
                 导出工作集 JSON
               </button>
               <label>
@@ -390,8 +391,7 @@ function RecipeContentBody({ client }: { client: IbdApiClient }) {
                       <td>
                         <button type="button" className="ghost" onClick={() => startEdit(item)}>
                           编辑
-                        </button>
-                        {" "}
+                        </button>{" "}
                         <button
                           type="button"
                           className="ghost"
@@ -437,7 +437,11 @@ function RecipeContentBody({ client }: { client: IbdApiClient }) {
               <div className="row">
                 <label>
                   content_id{" "}
-                  <input type="text" readOnly value={editing.id ? editing.payload.id : "（保存时由服务端分配）"} />
+                  <input
+                    type="text"
+                    readOnly
+                    value={editing.id ? editing.payload.id : "（保存时由服务端分配）"}
+                  />
                 </label>
                 <span className="msg">
                   {editing.id

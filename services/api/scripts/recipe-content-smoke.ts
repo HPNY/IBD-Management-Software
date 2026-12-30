@@ -82,6 +82,37 @@ async function verifyMigration() {
   ]) {
     assert(names.includes(table), "up() did not create " + table);
   }
+  // **迁移建出的列必须与实体元数据逐字一致**。
+  //
+  // 只验表名会漏掉列名不匹配——实测踩过：迁移写 content_id、实体期望 contentId，
+  // 而 pg-mem 的 synchronize:true 是从实体建表的，把这个问题完全掩盖，
+  // 直到真 Postgres 的 fullstack e2e 才报 "column ... does not exist"。
+  // 这里直接按实体元数据 SELECT 一遍（LIMIT 0），列名对不上就抛。
+  const metaDs: DataSource = await db.adapters.createTypeormDataSource({
+    type: "postgres",
+    entities,
+    synchronize: false,
+  });
+  await metaDs.initialize();
+  try {
+    for (const meta of metaDs.entityMetadatas) {
+      if (!meta.tableName.startsWith("recipe_")) continue;
+      const cols = meta.columns.map((c) => '"' + c.databaseName + '"').join(", ");
+      try {
+        await runner.query("SELECT " + cols + ' FROM "' + meta.tableName + '" LIMIT 0');
+      } catch (e) {
+        throw new Error(
+          meta.tableName +
+            "：迁移建出的列与实体元数据不一致（" +
+            String((e as Error).message) +
+            "）",
+        );
+      }
+    }
+  } finally {
+    await metaDs.destroy();
+  }
+
   await migration.down(runner);
   const after = (
     (await runner.query(
@@ -174,7 +205,10 @@ async function main() {
   assert(created.status === "draft", "新增应为 draft");
   assert(created.payload.label_count === 2, "label_count 应等于 label_ids 长度");
 
-  const second = await service.createRecipe(recipe({ name_zh: "苹果泥", name_en: "Apple Puree" }), null);
+  const second = await service.createRecipe(
+    recipe({ name_zh: "苹果泥", name_en: "Apple Puree" }),
+    null,
+  );
   assert(second.contentId !== created.contentId, "两条食谱的 content_id 必须不同");
   const list = await service.listRecipes({ page: 1, pageSize: 10 });
   assert(list.total === 2, "列表应为 2 条，实际 " + list.total);
@@ -240,7 +274,10 @@ async function main() {
   await service.updateRecipe(created.id, { ...created.payload, status: "published" });
   const release = await service.publishRelease({ note: "冒烟发布", minAppVersion: "0.3.0" });
   assert(release.recipeCount === 1, "发布应含 1 条已发布食谱");
-  assert(/^\d{4}\.\d{2}\.\d{2}\.1$/.test(release.version), "版本号应为 YYYY.MM.DD.N: " + release.version);
+  assert(
+    /^\d{4}\.\d{2}\.\d{2}\.1$/.test(release.version),
+    "版本号应为 YYYY.MM.DD.N: " + release.version,
+  );
 
   const recipesJson = await service.getPackFile("recipes.json");
   const labelsJson = await service.getPackFile("labels.json");
@@ -253,7 +290,10 @@ async function main() {
     .update(labelsJson as string, "utf8")
     .update(nutrientsJson as string, "utf8")
     .digest("hex");
-  assert(recomputed === release.checksum, "校验和不自洽！重算 " + recomputed + " != 记录 " + release.checksum);
+  assert(
+    recomputed === release.checksum,
+    "校验和不自洽！重算 " + recomputed + " != 记录 " + release.checksum,
+  );
 
   const manifest = await service.getManifest();
   assert(manifest, "manifest 应存在");
@@ -266,7 +306,10 @@ async function main() {
   );
 
   const parsedRecipes = JSON.parse(recipesJson as string) as Array<Record<string, unknown>>;
-  assert(parsedRecipes.length === manifest!.recipe_count, "recipes 条数必须等于 manifest.recipe_count");
+  assert(
+    parsedRecipes.length === manifest!.recipe_count,
+    "recipes 条数必须等于 manifest.recipe_count",
+  );
   for (const r of parsedRecipes) {
     assert(r.content_version === release.version, "content_version 应等于发布版本");
     assert(
@@ -292,7 +335,10 @@ async function main() {
     default_keys: string[];
     items: Array<Record<string, unknown>>;
   };
-  assert(JSON.stringify(parsedNutrients.default_keys) === JSON.stringify(["Energy"]), "default_keys 错误");
+  assert(
+    JSON.stringify(parsedNutrients.default_keys) === JSON.stringify(["Energy"]),
+    "default_keys 错误",
+  );
   const energy = parsedNutrients.items.find((i) => i.key === "Energy");
   assert(energy!.count === 1 && energy!.coverage === 1, "Energy 覆盖数应为 1/1");
   const protein = parsedNutrients.items.find((i) => i.key === "Protein");

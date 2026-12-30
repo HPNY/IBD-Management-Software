@@ -145,7 +145,8 @@ export default function RecipePayloadForm({
     }),
   );
   const orphanLabels = labels.filter((l) => !categories.some((c) => c.id === l.categoryId));
-  if (orphanLabels.length > 0) grouped.push({ key: "__orphan", title: "未分类", items: orphanLabels });
+  if (orphanLabels.length > 0)
+    grouped.push({ key: "__orphan", title: "未分类", items: orphanLabels });
 
   const unknownSelected = value.label_ids.filter((id) => !labelById.has(id));
 

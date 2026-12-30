@@ -1087,10 +1087,7 @@ export class IbdApiClient {
    * 否则物理删除（deleted=true）——调用方要按这两个字段区分提示。
    */
   recipeContentDeleteRecipe(id: string): Promise<RecipeContentDeleteWire> {
-    return this.request(
-      "DELETE",
-      `${RECIPE_CONTENT_API_PREFIX}/recipes/${encodeURIComponent(id)}`,
-    );
+    return this.request("DELETE", `${RECIPE_CONTENT_API_PREFIX}/recipes/${encodeURIComponent(id)}`);
   }
 
   /** 标签字典（含分类）。 */

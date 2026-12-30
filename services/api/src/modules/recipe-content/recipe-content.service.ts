@@ -1,13 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { createHash, randomInt } from "node:crypto";
-import {
-  DataSource,
-  EntityManager,
-  EntityTarget,
-  ObjectLiteral,
-  Repository,
-} from "typeorm";
+import { DataSource, EntityManager, EntityTarget, ObjectLiteral, Repository } from "typeorm";
 import {
   RecipeContentLabelCategoryEntity,
   RecipeContentLabelEntity,
@@ -130,8 +124,7 @@ export function normalizeRecipePayload(
   if (!nameZh) throw new BadRequestException("name_zh 不能为空");
 
   const contentId =
-    options.contentId ??
-    (typeof input.id === "string" && input.id.trim() ? input.id.trim() : "");
+    options.contentId ?? (typeof input.id === "string" && input.id.trim() ? input.id.trim() : "");
   if (!contentId) throw new BadRequestException("缺少内容 id");
 
   const labelIds = Array.isArray(input.label_ids)
@@ -141,12 +134,13 @@ export function normalizeRecipePayload(
   const steps = Array.isArray(input.steps) ? input.steps : [];
   const conflictFlags = Array.isArray(input.conflict_flags) ? input.conflict_flags : [];
   const nutrients =
-    input.nutrients !== null && typeof input.nutrients === "object" && !Array.isArray(input.nutrients)
+    input.nutrients !== null &&
+    typeof input.nutrients === "object" &&
+    !Array.isArray(input.nutrients)
       ? (input.nutrients as Record<string, unknown>)
       : {};
 
-  const text = (v: unknown): string | null =>
-    typeof v === "string" && v.trim() ? v : null;
+  const text = (v: unknown): string | null => (typeof v === "string" && v.trim() ? v : null);
   const num = (v: unknown): number | null =>
     typeof v === "number" && Number.isFinite(v) ? v : null;
 
@@ -375,7 +369,8 @@ export class RecipeContentService {
       await clearTable(manager, RecipeContentLabelEntity);
       await clearTable(manager, RecipeContentLabelCategoryEntity);
       await manager.save(
-        manager.create(RecipeContentLabelCategoryEntity,
+        manager.create(
+          RecipeContentLabelCategoryEntity,
           input.categories.map((c) => ({
             id: c.id,
             nameZh: String(c.nameZh).trim(),
@@ -386,7 +381,8 @@ export class RecipeContentService {
         ),
       );
       await manager.save(
-        manager.create(RecipeContentLabelEntity,
+        manager.create(
+          RecipeContentLabelEntity,
           input.labels.map((l) => ({
             id: l.id,
             categoryId: l.categoryId,
@@ -427,7 +423,8 @@ export class RecipeContentService {
       await clearTable(manager, RecipeContentNutrientDictEntity);
       if (input.items.length > 0) {
         await manager.save(
-          manager.create(RecipeContentNutrientDictEntity,
+          manager.create(
+            RecipeContentNutrientDictEntity,
             input.items.map((item) => ({
               key: item.key,
               nameZh: String(item.nameZh).trim(),
@@ -555,9 +552,7 @@ export class RecipeContentService {
     // （判为 manifestInvalid）。这里提前拦，避免产出一个 App 加载不了的发布版本。
     const contentMode = input.contentMode?.trim() || DEFAULT_MANIFEST_META.content_mode;
     if (contentMode !== "full" && contentMode !== "excerpt") {
-      throw new BadRequestException(
-        `content_mode 必须是 full 或 excerpt，实际 ${contentMode}`,
-      );
+      throw new BadRequestException(`content_mode 必须是 full 或 excerpt，实际 ${contentMode}`);
     }
 
     const manifest = {
@@ -575,8 +570,7 @@ export class RecipeContentService {
       source_name: input.sourceName?.trim() || DEFAULT_MANIFEST_META.source_name,
       source_url: input.sourceUrl?.trim() ?? DEFAULT_MANIFEST_META.source_url,
       provider: input.provider?.trim() || DEFAULT_MANIFEST_META.provider,
-      translation_note:
-        input.translationNote?.trim() || DEFAULT_MANIFEST_META.translation_note,
+      translation_note: input.translationNote?.trim() || DEFAULT_MANIFEST_META.translation_note,
     };
     // 体积只统计三份内容文件（不含 manifest 自身），避免「manifest 里写体积、体积又含 manifest」的循环。
     // App 端关于页会读这个字段；取不到就隐藏体积行（不编造数字）。
@@ -697,9 +691,7 @@ export class RecipeContentService {
     const prepared = normalized.map(({ status, payload }) => {
       const record = payload as Record<string, unknown>;
       const contentId =
-        typeof record.id === "string" && record.id.trim()
-          ? record.id.trim()
-          : randomContentId();
+        typeof record.id === "string" && record.id.trim() ? record.id.trim() : randomContentId();
       return { status, payload: normalizeRecipePayload(payload, { contentId }) };
     });
     const idSet = new Set<string>();
@@ -792,9 +784,7 @@ export class RecipeContentService {
     const pageSize = Math.min(200, Math.max(1, Math.trunc(query.pageSize ?? 20)));
     const status = query.status?.trim();
     const where =
-      status && status !== "all"
-        ? { status: status as RecipeSubmissionStatusCode }
-        : {};
+      status && status !== "all" ? { status: status as RecipeSubmissionStatusCode } : {};
     const [rows, total] = await this.submissions.findAndCount({
       where,
       order: { createdAt: "DESC" },

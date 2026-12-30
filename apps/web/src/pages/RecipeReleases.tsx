@@ -93,7 +93,8 @@ function RecipeReleasesBody({ client }: { client: IbdApiClient }) {
           <ul style={{ margin: 0, fontSize: 13 }}>
             <li>version：{String(manifest["version"] ?? "—")}</li>
             <li>
-              recipe_count：{manifestRecipeCount} · label_count：{String(manifest["label_count"] ?? "—")}
+              recipe_count：{manifestRecipeCount} · label_count：
+              {String(manifest["label_count"] ?? "—")}
             </li>
             <li>min_app_version：{String(manifest["min_app_version"] ?? "—")}</li>
             <li>checksum：{String(manifest["checksum"] ?? "—")}</li>
@@ -157,8 +158,12 @@ function RecipeReleasesBody({ client }: { client: IbdApiClient }) {
                   <td>{release.version}</td>
                   <td>{release.recipeCount}</td>
                   <td>{release.minAppVersion || "—"}</td>
-                  <td style={{ fontSize: 12 }}>{release.checksum ? `${release.checksum.slice(0, 16)}…` : "—"}</td>
-                  <td>{release.publishedAt ? release.publishedAt.slice(0, 16).replace("T", " ") : "—"}</td>
+                  <td style={{ fontSize: 12 }}>
+                    {release.checksum ? `${release.checksum.slice(0, 16)}…` : "—"}
+                  </td>
+                  <td>
+                    {release.publishedAt ? release.publishedAt.slice(0, 16).replace("T", " ") : "—"}
+                  </td>
                   <td style={{ fontSize: 12 }}>{release.note ?? "—"}</td>
                 </tr>
               ))}

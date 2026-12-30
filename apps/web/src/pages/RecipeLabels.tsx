@@ -86,7 +86,9 @@ export default function RecipeLabels({ client, onSaved }: RecipeLabelsProps) {
 
   const patchCategory = (index: number, patch: Partial<RecipeLabelCategory>) => {
     setDraft((d) =>
-      d ? { ...d, categories: d.categories.map((c, i) => (i === index ? { ...c, ...patch } : c)) } : d,
+      d
+        ? { ...d, categories: d.categories.map((c, i) => (i === index ? { ...c, ...patch } : c)) }
+        : d,
     );
   };
 
@@ -157,9 +159,7 @@ export default function RecipeLabels({ client, onSaved }: RecipeLabelsProps) {
       const saved = toRecipeLabelDictionary(await client.recipeContentSaveLabels(draft));
       setDraft(saved);
       onSavedRef.current?.(saved);
-      setMsg(
-        `已保存标签字典：${saved.categories.length} 个分类、${saved.labels.length} 个标签`,
-      );
+      setMsg(`已保存标签字典：${saved.categories.length} 个分类、${saved.labels.length} 个标签`);
     } catch (e) {
       setError(`保存失败：${errorText(e)}`);
       setMsg(null);
@@ -213,7 +213,9 @@ export default function RecipeLabels({ client, onSaved }: RecipeLabelsProps) {
 
       {orphanLabels.length > 0 && (
         <div className="card" style={{ borderColor: "var(--warn)" }}>
-          <h2 style={{ fontSize: 15, margin: "0 0 8px" }}>分类不存在的标签（保存会被服务端拒绝）</h2>
+          <h2 style={{ fontSize: 15, margin: "0 0 8px" }}>
+            分类不存在的标签（保存会被服务端拒绝）
+          </h2>
           <ul>
             {orphanLabels.map(({ label, index }) => (
               <li key={label.id || index} style={{ fontSize: 13 }}>
@@ -260,7 +262,9 @@ export default function RecipeLabels({ client, onSaved }: RecipeLabelsProps) {
                   type="text"
                   value={cat.nameEn ?? ""}
                   onChange={(e) =>
-                    patchCategory(catIndex, { nameEn: e.target.value.trim() ? e.target.value : null })
+                    patchCategory(catIndex, {
+                      nameEn: e.target.value.trim() ? e.target.value : null,
+                    })
                   }
                 />
               </label>
@@ -330,7 +334,9 @@ export default function RecipeLabels({ client, onSaved }: RecipeLabelsProps) {
                         type="text"
                         value={label.nameEn ?? ""}
                         onChange={(e) =>
-                          patchLabel(index, { nameEn: e.target.value.trim() ? e.target.value : null })
+                          patchLabel(index, {
+                            nameEn: e.target.value.trim() ? e.target.value : null,
+                          })
                         }
                       />
                     </td>
@@ -357,7 +363,9 @@ export default function RecipeLabels({ client, onSaved }: RecipeLabelsProps) {
                           label.polarity === "exclusion" ? "排除类必填" : "白话说明（可选）"
                         }
                         onChange={(e) =>
-                          patchLabel(index, { plainZh: e.target.value.trim() ? e.target.value : null })
+                          patchLabel(index, {
+                            plainZh: e.target.value.trim() ? e.target.value : null,
+                          })
                         }
                       />
                     </td>

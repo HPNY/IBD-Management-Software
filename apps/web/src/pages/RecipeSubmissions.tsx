@@ -174,7 +174,12 @@ function RecipeSubmissionsBody({ client }: { client: IbdApiClient }) {
               ))}
             </select>
           </label>
-          <button type="button" className="ghost" onClick={() => void load({ status, page })} disabled={loading}>
+          <button
+            type="button"
+            className="ghost"
+            onClick={() => void load({ status, page })}
+            disabled={loading}
+          >
             刷新
           </button>
         </div>
@@ -252,8 +257,8 @@ function RecipeSubmissionsBody({ client }: { client: IbdApiClient }) {
             投稿详情 · {selected.payload.name_zh || selected.id}
           </h2>
           <div className="msg" style={{ marginTop: 0 }}>
-            投稿人 {selected.appUserId} · 提交于{" "}
-            {selected.createdAt ?? "—"} · 当前状态 {RECIPE_SUBMISSION_STATUS_LABELS[selected.status]}
+            投稿人 {selected.appUserId} · 提交于 {selected.createdAt ?? "—"} · 当前状态{" "}
+            {RECIPE_SUBMISSION_STATUS_LABELS[selected.status]}
           </div>
           <RecipePayloadForm
             value={selected.payload}
@@ -275,7 +280,11 @@ function RecipeSubmissionsBody({ client }: { client: IbdApiClient }) {
             />
           </label>
           <div className="row">
-            <button type="button" onClick={() => void review("approve")} disabled={busy || selected.status !== "pending"}>
+            <button
+              type="button"
+              onClick={() => void review("approve")}
+              disabled={busy || selected.status !== "pending"}
+            >
               通过
             </button>
             <label>
@@ -294,16 +303,15 @@ function RecipeSubmissionsBody({ client }: { client: IbdApiClient }) {
             >
               驳回
             </button>
-            <button
-              type="button"
-              className="ghost"
-              onClick={() => setSelected(null)}
-            >
+            <button type="button" className="ghost" onClick={() => setSelected(null)}>
               关闭
             </button>
           </div>
           {selected.status !== "pending" && (
-            <div className="msg err">该投稿已审核过（{RECIPE_SUBMISSION_STATUS_LABELS[selected.status]}），服务端会拒绝重复审核。</div>
+            <div className="msg err">
+              该投稿已审核过（{RECIPE_SUBMISSION_STATUS_LABELS[selected.status]}
+              ），服务端会拒绝重复审核。
+            </div>
           )}
         </div>
       )}

@@ -213,7 +213,10 @@ const dairyFree = labelsJson.labels.find((l) => l.tag_id === "is_dairy_free");
 assert(dairyFree.polarity === "exclusion", "polarity 应为 exclusion");
 assert(typeof dairyFree.in_source_filter === "boolean", "in_source_filter 应为布尔");
 const nutrientsJson = JSON.parse(first.files[2].toString("utf8"));
-assert(JSON.stringify(nutrientsJson.default_keys) === JSON.stringify(["Energy"]), "default_keys 错误");
+assert(
+  JSON.stringify(nutrientsJson.default_keys) === JSON.stringify(["Energy"]),
+  "default_keys 错误",
+);
 const energy = nutrientsJson.items.find((i) => i.key === "Energy");
 assert(energy.count === 1 && energy.coverage === 1, "Energy 覆盖应为 1/1");
 const protein = nutrientsJson.items.find((i) => i.key === "Protein");
@@ -226,11 +229,10 @@ const sub = await req("POST", "/api/v1/recipe-submissions", {
   body: mk("投稿食谱", ["is_soup"]),
 });
 assert(sub.status === "pending", "投稿应为 pending");
-const reviewed = await req(
-  "POST",
-  "/api/v1/recipe-content/submissions/" + sub.id + "/review",
-  { token: access, body: { action: "approve", publish: true, note: "e2e 审核" } },
-);
+const reviewed = await req("POST", "/api/v1/recipe-content/submissions/" + sub.id + "/review", {
+  token: access,
+  body: { action: "approve", publish: true, note: "e2e 审核" },
+});
 assert(reviewed.submission.status === "approved", "审核后应为 approved");
 assert(reviewed.recipe.status === "published", "publish=true 应落 published");
 assert(reviewed.release && reviewed.release.version, "publish=true 应产生新版本");

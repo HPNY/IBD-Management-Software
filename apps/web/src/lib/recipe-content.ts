@@ -215,10 +215,7 @@ const LIST_ROW_KEYS = ["items", "list", "records", "rows", "data", "results", "c
  * 从各种可能的分页信封里取出「行数组」与「元信息」。
  * 支持：裸数组、{items|list|records|rows|data|results: []}、以及 data 再套一层的形态。
  */
-export function unwrapListEnvelope(
-  raw: unknown,
-  depth = 0,
-): { rows: unknown[]; meta: Raw } {
+export function unwrapListEnvelope(raw: unknown, depth = 0): { rows: unknown[]; meta: Raw } {
   if (Array.isArray(raw)) return { rows: raw, meta: {} };
   const r = asRaw(raw);
   if (!r) return { rows: [], meta: {} };
@@ -262,8 +259,7 @@ const SUBMISSION_STATUSES = ["pending", "approved", "rejected"] as const;
 export function toRecipeContentItem(raw: unknown): RecipeContentItem {
   const r = asRaw(raw) ?? {};
   const payload = toRecipePayload(r["payload"] ?? r);
-  const contentId =
-    pickString(r, "contentId", "content_id", "content_id_") ?? payload.id;
+  const contentId = pickString(r, "contentId", "content_id", "content_id_") ?? payload.id;
   return {
     id: pickString(r, "id") ?? contentId,
     contentId,
@@ -413,11 +409,7 @@ export function toRecipeContentExportBundle(raw: unknown): RecipeContentExportBu
     const rowRaw = asRaw(row) ?? {};
     const payload =
       rowRaw["payload"] !== undefined ? toRecipePayload(rowRaw["payload"]) : toRecipePayload(row);
-    const status = oneOf<RecipeContentStatus>(
-      rowRaw["status"],
-      RECIPE_STATUSES,
-      "draft",
-    );
+    const status = oneOf<RecipeContentStatus>(rowRaw["status"], RECIPE_STATUSES, "draft");
     return { ...payload, status };
   });
   return {
@@ -477,7 +469,10 @@ export function validateRecipePayload(payload: RecipePayload): string[] {
   if (payload.servings !== null && (!Number.isInteger(payload.servings) || payload.servings < 1)) {
     errors.push("份数（servings）必须是 ≥1 的整数，或留空");
   }
-  if (payload.total_minutes !== null && (!Number.isInteger(payload.total_minutes) || payload.total_minutes < 0)) {
+  if (
+    payload.total_minutes !== null &&
+    (!Number.isInteger(payload.total_minutes) || payload.total_minutes < 0)
+  ) {
     errors.push("时长（total_minutes）必须是 ≥0 的整数分钟，或留空");
   }
   payload.ingredients.forEach((it, i) => {

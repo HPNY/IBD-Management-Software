@@ -25,16 +25,21 @@ export class AddRecipeContent1729100000000 implements MigrationInterface {
     await queryRunner.query(
       `CREATE TABLE "recipe_content_recipe" (` +
         `"id" uuid NOT NULL DEFAULT uuid_generate_v4(),` +
-        `"content_id" character varying(64) NOT NULL,` +
+        // 列名必须与实体属性名**逐字一致**（TypeORM 默认命名策略不按 snake_case 转换）：
+        // 这里曾写成 content_id / release_version / created_by / submission_id，
+        // 而实体是 contentId / releaseVersion / createdBy / submissionId，
+        // 结果真 Postgres 上任何查询都报 "column ... does not exist"。
+        // pg-mem 冒烟用 synchronize:true（从实体建表）把这个问题完全掩盖了。
+        `"contentId" character varying(64) NOT NULL,` +
         `"status" character varying(16) NOT NULL DEFAULT 'draft',` +
         `"payload" jsonb NOT NULL,` +
-        `"release_version" character varying(32),` +
-        `"created_by" uuid,` +
-        `"submission_id" uuid,` +
+        `"releaseVersion" character varying(32),` +
+        `"createdBy" uuid,` +
+        `"submissionId" uuid,` +
         `"createdAt" TIMESTAMP NOT NULL DEFAULT now(),` +
         `"updatedAt" TIMESTAMP NOT NULL DEFAULT now(),` +
         `CONSTRAINT "PK_recipe_content_recipe" PRIMARY KEY ("id"),` +
-        `CONSTRAINT "UQ_recipe_content_content_id" UNIQUE ("content_id"))`,
+        `CONSTRAINT "UQ_recipe_content_content_id" UNIQUE ("contentId"))`,
     );
     await queryRunner.query(
       `CREATE INDEX "IDX_recipe_content_status" ON "recipe_content_recipe" ("status")`,
