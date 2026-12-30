@@ -3,8 +3,22 @@
 
 import { createPopHeader } from "./pop";
 import type { PopSigner, PopSessionProof, SessionResponse } from "./pop";
+import {
+  RECIPE_CONTENT_API_PREFIX,
+  recipeContentQuery,
+  type RecipeContentDeleteWire,
+  type RecipeContentEnvelope,
+  type RecipeContentImportResultWire,
+  type RecipeContentLabelDictWire,
+  type RecipeContentListParams,
+  type RecipeContentPublishInput,
+  type RecipeContentRecipeWire,
+  type RecipeContentReleaseWire,
+  type RecipeContentReviewWire,
+} from "./recipe-content";
 
 export * from "./pop";
+export * from "./recipe-content";
 
 // 无 @types/node：窄化 process 形状，兼容浏览器 typeof 守卫。
 declare const process: { env?: Record<string, string | undefined> } | undefined;
@@ -577,6 +591,25 @@ export class IbdApiClient {
     return this.request("POST", "/api/v1/auth/community-session", this.sessionBody(pop));
   }
 
+  /**
+   * 手机验证码登录（scope: full）。
+   *
+   * M-28：管理端食谱内容接口要求 `RequireScope("full", "content")`，而现有的
+   * parse/sync/push/community 短会话都不是 full scope，所以 Web 后台走登录拿写权限。
+   * 该端点签发的是 full token、**不带 popKeyHash**，因此后续请求不需要 X-PoP
+   * （见 services/api/src/auth/jwt-auth.guard.ts 的 popKeyHash 判定）。
+   * 开发环境验证码默认 123456（DEV_SMS_CODE）。
+   */
+  loginWithPhone(input: { phone: string; code: string; deviceId?: string }): Promise<{
+    accessToken: string;
+    refreshToken: string;
+    expiresIn: number;
+    tokenType: string;
+    user: { id: string; phone: string; status: string };
+  }> {
+    return this.request("POST", "/api/v1/auth/login", input);
+  }
+
   /** 组装换会话 body：始终带 appUserId；仅当传入 pop 时并入三元组（不传时与旧行为一致）。 */
   private sessionBody(pop?: PopSessionProof): {
     appUserId: string | null;
@@ -1001,6 +1034,161 @@ export class IbdApiClient {
   /** 患者：收回授权 */
   revokeDoctorGrant(grantId: string): Promise<DoctorGrantDto> {
     return this.request("POST", `/api/v1/doctor-grants/${grantId}/revoke`, {});
+  }
+
+  // ---------- M-28 食谱内容管理（/api/v1/recipe-content，scope: full 或 content） ----------
+  // 契约：docs/recipe-library/M28-内容服务端与Web维护-v1.md §4.2。
+  // 返回的是**线上宽松形状**（见 ./recipe-content.ts），领域形状归一在调用方做。
+
+  /** 食谱列表（分页 + status 筛选 + 关键词 q）。 */
+  recipeContentListRecipes(params: RecipeContentListParams = {}): Promise<RecipeContentEnvelope> {
+    return this.request(
+      "GET",
+      `${RECIPE_CONTENT_API_PREFIX}/recipes${recipeContentQuery({ ...params })}`,
+    );
+  }
+
+  /** 食谱详情。 */
+  recipeContentGetRecipe(id: string): Promise<RecipeContentRecipeWire> {
+    return this.request("GET", `${RECIPE_CONTENT_API_PREFIX}/recipes/${encodeURIComponent(id)}`);
+  }
+
+  /**
+   * 新增食谱（服务端分配 content_id，落为 draft）。
+   * body 直接是 payload（服务端也接受 {payload}，这里用更直白的形式）。
+   */
+  recipeContentCreateRecipe(payload: unknown): Promise<RecipeContentRecipeWire> {
+    return this.request("POST", `${RECIPE_CONTENT_API_PREFIX}/recipes`, payload);
+  }
+
+  /**
+   * 更新食谱（payload 整体替换）。
+   *
+   * **status 必须放在 payload 对象内部**：服务端的 updateRecipe 只从 payload 上读
+   * `payload.status`（顶层 status 会被忽略），所以这里合并进去再发。
+   */
+  recipeContentUpdateRecipe(
+    id: string,
+    input: { payload: unknown; status?: string },
+  ): Promise<RecipeContentRecipeWire> {
+    const body =
+      input.status === undefined
+        ? { payload: input.payload }
+        : { payload: { ...(input.payload as Record<string, unknown>), status: input.status } };
+    return this.request(
+      "PUT",
+      `${RECIPE_CONTENT_API_PREFIX}/recipes/${encodeURIComponent(id)}`,
+      body,
+    );
+  }
+
+  /**
+   * 删除食谱。已被发布版本引用过时服务端改为 archived（返回 archived=true），
+   * 否则物理删除（deleted=true）——调用方要按这两个字段区分提示。
+   */
+  recipeContentDeleteRecipe(id: string): Promise<RecipeContentDeleteWire> {
+    return this.request(
+      "DELETE",
+      `${RECIPE_CONTENT_API_PREFIX}/recipes/${encodeURIComponent(id)}`,
+    );
+  }
+
+  /** 标签字典（含分类）。 */
+  recipeContentLabels(): Promise<RecipeContentLabelDictWire> {
+    return this.request("GET", `${RECIPE_CONTENT_API_PREFIX}/labels`);
+  }
+
+  /** 整体替换标签字典（含分类，服务端事务）。 */
+  recipeContentSaveLabels(dict: {
+    categories: unknown[];
+    labels: unknown[];
+  }): Promise<RecipeContentLabelDictWire> {
+    return this.request("PUT", `${RECIPE_CONTENT_API_PREFIX}/labels`, dict);
+  }
+
+  /** 营养字典（返回 {items}）。 */
+  recipeContentNutrients(): Promise<RecipeContentEnvelope> {
+    return this.request("GET", `${RECIPE_CONTENT_API_PREFIX}/nutrients`);
+  }
+
+  /** 整体替换营养字典（服务端事务）；per 是写入 nutrients_zh.json 的「每份」文案。 */
+  recipeContentSaveNutrients(items: unknown[], per?: string): Promise<RecipeContentEnvelope> {
+    return this.request("PUT", `${RECIPE_CONTENT_API_PREFIX}/nutrients`, {
+      items,
+      ...(per === undefined ? {} : { per }),
+    });
+  }
+
+  /** 发布新版本（快照当前全部 published 食谱）。 */
+  recipeContentPublishRelease(
+    input: RecipeContentPublishInput = {},
+  ): Promise<RecipeContentReleaseWire> {
+    return this.request("POST", `${RECIPE_CONTENT_API_PREFIX}/releases`, input);
+  }
+
+  /** 版本列表（不含 pack 正文；返回 {items}）。 */
+  recipeContentReleases(): Promise<RecipeContentEnvelope> {
+    return this.request("GET", `${RECIPE_CONTENT_API_PREFIX}/releases`);
+  }
+
+  /**
+   * 当前发布版本的 manifest（**公开端点**，App 也用它做同步比对）。
+   * 从未发布过 → 服务端 404 no_release，这是正常状态（App 回退内置种子），返回 null。
+   */
+  async recipeContentPackManifest(): Promise<Record<string, unknown> | null> {
+    try {
+      return await this.request<Record<string, unknown>>(
+        "GET",
+        `${RECIPE_CONTENT_API_PREFIX}/pack/manifest`,
+      );
+    } catch (e) {
+      if (e instanceof Error && /\b404\b/.test(e.message)) return null;
+      throw e;
+    }
+  }
+
+  /** 导出当前工作集（recipes / categories / labels / nutrients），可直接喂回 import。 */
+  recipeContentExport(): Promise<RecipeContentEnvelope> {
+    return this.request("GET", `${RECIPE_CONTENT_API_PREFIX}/export`);
+  }
+
+  /**
+   * 导入工作集（mode=replace|merge，服务端事务）。
+   * body 与 export 的返回同形，只是多一个 mode；**categories 必须一起给**，
+   * 否则服务端不会替换标签字典。
+   */
+  recipeContentImport(input: {
+    mode: "replace" | "merge";
+    recipes?: unknown[];
+    categories?: unknown[];
+    labels?: unknown[];
+    nutrients?: unknown[];
+  }): Promise<RecipeContentImportResultWire> {
+    return this.request("POST", `${RECIPE_CONTENT_API_PREFIX}/import`, input);
+  }
+
+  /** 投稿列表（分页 + status 筛选）。 */
+  recipeContentSubmissions(
+    params: { status?: string; page?: number; pageSize?: number } = {},
+  ): Promise<RecipeContentEnvelope> {
+    return this.request(
+      "GET",
+      `${RECIPE_CONTENT_API_PREFIX}/submissions${recipeContentQuery({ ...params })}`,
+    );
+  }
+
+  /**
+   * 审核投稿：approve 落为内容行（publish=true 时同时发布新版本）/ reject 必须带 note。
+   */
+  recipeContentReviewSubmission(
+    id: string,
+    input: { action: "approve" | "reject"; note?: string; publish?: boolean },
+  ): Promise<RecipeContentReviewWire> {
+    return this.request(
+      "POST",
+      `${RECIPE_CONTENT_API_PREFIX}/submissions/${encodeURIComponent(id)}/review`,
+      input,
+    );
   }
 }
 

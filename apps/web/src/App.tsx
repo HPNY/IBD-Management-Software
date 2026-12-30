@@ -8,6 +8,10 @@ const ClinicalEdit = lazy(() => import("./pages/ClinicalEdit"));
 const DataExport = lazy(() => import("./pages/DataExport"));
 const SkillCommunity = lazy(() => import("./pages/SkillCommunity"));
 const Skills = lazy(() => import("./pages/Skills"));
+// M-28 食谱内容：Web 后台维护 + 社区投稿审核 + 发布（契约 docs/recipe-library/M28-*.md）
+const RecipeContent = lazy(() => import("./pages/RecipeContent"));
+const RecipeSubmissions = lazy(() => import("./pages/RecipeSubmissions"));
+const RecipeReleases = lazy(() => import("./pages/RecipeReleases"));
 
 const tabs = [
   { to: "/", label: "趋势分析" },
@@ -16,6 +20,9 @@ const tabs = [
   { to: "/export", label: "数据导出" },
   { to: "/skills", label: "Skill 模板" },
   { to: "/skill-community", label: "Skill 社区" },
+  { to: "/recipes", label: "食谱内容" },
+  { to: "/recipe-submissions", label: "投稿审核" },
+  { to: "/recipe-releases", label: "发布与版本" },
 ];
 
 export default function App() {
@@ -48,6 +55,9 @@ export default function App() {
             <Route path="/export" element={<DataExport />} />
             <Route path="/skills" element={<Skills />} />
             <Route path="/skill-community" element={<SkillCommunity />} />
+            <Route path="/recipes" element={<RecipeContent />} />
+            <Route path="/recipe-submissions" element={<RecipeSubmissions />} />
+            <Route path="/recipe-releases" element={<RecipeReleases />} />
           </Routes>
         </Suspense>
       </main>
