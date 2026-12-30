@@ -72,4 +72,6 @@ echo "==> e2e medication"
 node services/api/scripts/e2e-medication.mjs
 echo "==> e2e backup/ai"
 node services/api/scripts/e2e-backup-ai.mjs
+echo "==> e2e recipe content (M-28: 真实 PG 迁移 + HTTP 字节校验和)"
+node services/api/scripts/e2e-recipe-content.mjs
 echo "ALL E2E OK"
