@@ -228,6 +228,11 @@ jobs:
 
       - uses: subosito/flutter-action@v2
         with:
+          # **必须钉住版本**：`channel: stable` 会随上游漂移，而 `dart format` 的输出
+          # 与 Dart SDK 版本强相关——本地 3.47.4/Dart 3.13.3 与上游 3.50.x 格式化结果
+          # 不一致，会导致 `Dart format (changed files only)` 无故失败（2026-12-30 实测）。
+          # 升级时同步改这里与本地 flutter --version。
+          flutter-version: "3.47.4"
           channel: stable
           cache: true
 
