@@ -228,8 +228,27 @@ CI：`.github/workflows/ci.yml` 的 `api-smoke` job 新增 `Smoke recipe content
 4. **`ReviewInput.publish` 语义补全**：`publish: true` = 审核通过时内容行直接落 `published` 并**立刻打一个新版本**（返回里多一个 `release` 字段）；不传则只落 `draft`。
 5. **`import` 的 body 必须含 `categories`**：`categories` 与 `labels` 同时存在才会替换标签字典。`GET /export` 的返回加上 `mode` 可直接 POST 回来。
 
-### 8.3 尚未验证（如实标注）
+### 8.3 服务端验证（2026-12-30，CI 全绿）
 
-- **真实 Postgres 未跑过**：本地无 Docker / 无 PG，只有 pg-mem。迁移在真实 PG 上的行为、`timestamptz`、`jsonb` 索引等需靠 CI 的 fullstack e2e 兜底。
-- **未与 Web / App 联调**：两端按本契约实现，尚未跑通真实请求。
+| 门禁 | 结果 |
+|---|---|
+| `smoke:recipe-content`（pg-mem） | **9 组全过** |
+| `e2e-recipe-content.mjs`（**真 Postgres 16 + 真 HTTP**） | **12 组全过**（CI `CI-fullstack-e2e`） |
+| `CI` 8 个 job | 全绿 |
+| `tsc --noEmit` / `pnpm lint` / 格式门禁 | 通过 / 0 error / exit 0 |
+
+e2e 里最关键的一条：**从 HTTP 响应拿到的原始字节**按 `checksum_covers` 顺序拼接算 SHA-256，等于 `manifest.checksum`——这正是 App 端会做的校验。
+
+### 8.4 实现过程中修掉的、会导致线上故障的缺陷
+
+1. **迁移列名与实体不一致**（CI 真 Postgres 抓到）：迁移写 `content_id`/`release_version`/`created_by`/`submission_id`，而 TypeORM 默认命名策略不按 snake_case 转换，实体期望 `contentId`/`releaseVersion`/`createdBy`/`submissionId` → 真 PG 上任何查询都报 `column ... does not exist`。
+   **为什么测试没抓到**：pg-mem 冒烟用 `synchronize:true`（从实体建表），列名天然一致；迁移只验了「表建出来没有」，没验列名。已补「迁移列必须与实体元数据逐字一致」的检查，并做了阴性对照（改回 snake_case 立刻红）。
+2. **`/files/:name` 路径写法不一致**：App 端按契约用 `recipes`（无扩展名），服务端只认 `recipes.json` → App 同步必然 404。已改为两种都接受，并断言两者返回完全相同的字节。
+3. **`content_mode` 未校验**：App 端只接受 `full`/`excerpt`，传别的值会让**整个发布版本被拒收**。已在发布时提前拦成 400。
+
+### 8.5 尚未验证（如实标注）
+
+- **Web / App 未与真实服务端联调**：两端按本契约实现，Web 端用 mock wire 形状做过浏览器冒烟，App 端用本地 `HttpServer` 验过路径与字节；但「Web 页面 ↔ 真服务端」与「App ↔ 真服务端」的端到端未跑通。
 - **未做鉴权的端到端验证**：`content` scope 的签发路径未实测（当前依赖既有 `full` scope 的登录）。
+- **App 端未做真机/模拟器验证**：`flutter test` 跑在 `sqflite_common_ffi` 明文库上，真实 SQLCipher、真实 `getApplicationDocumentsDirectory()`、真实启动耗时未覆盖。
+- **「默认仅 Wi-Fi」未实现**：项目无 `connectivity_plus`，无法判定网络类型；文案改为「请留意移动网络流量」，二次确认保留。要严格满足需求需新增依赖。
