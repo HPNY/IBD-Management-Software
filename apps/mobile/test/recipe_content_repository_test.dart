@@ -357,6 +357,49 @@ void main() {
     expect(view['conflict_flags'], isA<List<dynamic>>());
   });
 
+
+  // 真机集成测试 V5 抓到过：仓储的 loadRecipeQueryDocs 曾漏映射
+  // imageUrl / totalMinutes / servings / hasConflict，导致列表一张图都不显示、
+  // 时长全是「时长未知」、冲突角标在列表里完全失效。这条测试用**真实内容包**
+  // 逐条比对，任何字段漏映射都会红。
+  test('检索视图必须带全列表卡片需要的展示字段', () async {
+    final docs = await repository.loadRecipeQueryDocs();
+    expect(docs, hasLength(535));
+
+    final rawById = <String, Map<String, dynamic>>{
+      for (final row in rawRecipes.cast<Map<String, dynamic>>())
+        '${row['id']}': row,
+    };
+
+    var withImage = 0;
+    var withDuration = 0;
+    var withServings = 0;
+    var withConflict = 0;
+    for (final doc in docs) {
+      final raw = rawById[doc.id]!;
+      // 图片：内容包里每道都有外链。
+      expect(doc.imageUrl, isNotNull, reason: '${doc.id} 缺 imageUrl');
+      if (doc.imageUrl != null) withImage++;
+      // 时长：80 道本就缺失，其余必须有值。
+      if (raw['total_minutes'] != null) {
+        expect(doc.totalMinutes, isNotNull, reason: '${doc.id} 缺 totalMinutes');
+        withDuration++;
+      }
+      // 份数：全部非空。
+      expect(doc.servings, isNotNull, reason: '${doc.id} 缺 servings');
+      if (doc.servings != null) withServings++;
+      // 冲突角标：与内容包的 conflict_flags 是否为空数组一致。
+      final flags = raw['conflict_flags'];
+      final expectFlag = flags is List && flags.isNotEmpty;
+      expect(doc.hasConflict, expectFlag, reason: '${doc.id} hasConflict 不一致');
+      if (doc.hasConflict) withConflict++;
+    }
+
+    expect(withImage, 535);
+    expect(withDuration, 455); // 80 道无时长
+    expect(withServings, 535);
+    expect(withConflict, 44); // 与内容包实测一致
+  });
   test('库未就绪：返回空集合 / null，不抛异常', () async {
     final emptyDb = await openContentTestDb('recipe_repo_empty');
     addTearDown(() async {

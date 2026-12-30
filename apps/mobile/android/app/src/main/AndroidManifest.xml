@@ -45,5 +45,16 @@
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
         </intent>
+        <!-- M-27 需求 5.6：详情页「查看官网原文」要用 url_launcher 打开 https 链接。
+             Android 11+ 的包可见性规则要求显式声明，否则 canLaunchUrl 返回 false、
+             部分设备上 launchUrl 也会失败（真机验证发现）。 -->
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <data android:scheme="https"/>
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <data android:scheme="http"/>
+        </intent>
     </queries>
 </manifest>

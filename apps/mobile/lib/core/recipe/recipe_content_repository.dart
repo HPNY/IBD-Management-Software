@@ -92,7 +92,21 @@ class RecipeContentRepository {
     final db = await _db;
     final recipeRows = await db.query(
       'recipe',
-      columns: <String>['id', 'name_zh', 'name_en'],
+      // 列表卡片需要的列必须显式列出——这里曾是 ['id','name_zh','name_en']，
+      // 导致 imageUrl / totalMinutes / servings / hasConflict 全部为 null：
+      // 真机上表现为一张图都不显示、时长全是「时长未知」、冲突角标失效。
+      columns: <String>[
+        'id',
+        'name_zh',
+        'name_en',
+        'servings',
+        'total_minutes',
+        'image_url',
+        'source_name',
+        'provider',
+        'source_url',
+        'conflict_flags',
+      ],
       orderBy: 'name_zh ASC, id ASC',
     );
     if (recipeRows.isEmpty) return const <RecipeQueryDoc>[];
@@ -119,6 +133,17 @@ class RecipeContentRepository {
             for (final item in ingredients)
               if (item.en.trim().isNotEmpty) item.en
           ],
+          // 列表卡片需要的展示字段。**漏掉任何一个都会在真机上静默降级**：
+          // 没有 imageUrl 就一张图都不显示、没有 totalMinutes 就全是「时长未知」、
+          // 没有 hasConflict 则 M-27.11 的角标在列表里完全失效。
+          // （真机集成测试 V5 抓到过这个漏映射。）
+          servings: _num(row['servings']),
+          totalMinutes: _num(row['total_minutes']),
+          imageUrl: _text(row['image_url']),
+          sourceName: _text(row['source_name']),
+          provider: _text(row['provider']),
+          sourceUrl: _text(row['source_url']),
+          hasConflict: _hasConflictFlag(row['conflict_flags']),
         ),
       );
     }
@@ -365,6 +390,30 @@ class RecipeContentRepository {
     }
     return out;
   }
+}
+
+/// 空串/空白统一转 null（与内容包「空值即缺失」的语义一致）。
+String? _text(Object? value) {
+  if (value == null) return null;
+  if (value is! String) return value.toString();
+  final trimmed = value.trim();
+  return trimmed.isEmpty ? null : trimmed;
+}
+
+/// 数值列转 num；null / 空串返回 null。
+num? _num(Object? value) {
+  if (value == null) return null;
+  if (value is num) return value;
+  if (value is String) return num.tryParse(value.trim());
+  return null;
+}
+
+/// `conflict_flags` 在库里是 JSON 文本（默认 `'[]'`）；非空数组才算带角标。
+bool _hasConflictFlag(Object? raw) {
+  if (raw is! String) return false;
+  final trimmed = raw.trim();
+  if (trimmed.isEmpty || trimmed == '[]') return false;
+  return trimmed.length > 2;
 }
 
 class _IngredientTexts {
